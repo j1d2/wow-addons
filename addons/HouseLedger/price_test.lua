@@ -393,6 +393,23 @@ do
     local fresh = P.Lookup(db, 2589, "Alliance|Test")
     lines = P.TooltipLines(fresh, Coins, false)
     Check("fresh tooltip is the price alone", #lines == 1 and lines[1].left == "HouseLedger  8c")
+
+    -- A vendor paying more than the house would after its cut: marked, and Shift says by how much.
+    fresh.vendor, fresh.cut = 9, 0.05
+    lines = P.TooltipLines(fresh, Coins, false)
+    Check("vendor: paying more than the house after its cut is marked", #lines == 1
+        and lines[1].left == "HouseLedger  8c  " .. P.VENDOR_MARK)
+    lines = P.TooltipLines(fresh, Coins, true)
+    Check("vendor: Shift adds both amounts", lines[#lines].left == "Vendor pays more"
+        and lines[#lines].right == "9c (here 8c after the cut)")
+    fresh.vendor = 8
+    Check("vendor: paying the same or less isn't marked", P.TooltipLines(fresh, Coins, true)[1].left
+        == "HouseLedger  8c")
+    fresh.vendor, fresh.cut = 9, nil
+    Check("vendor: an unknown cut (the goblin house) counts as 5%", P.TooltipLines(fresh, Coins, false)[1].left
+        == "HouseLedger  8c  " .. P.VENDOR_MARK)
+    fresh.vendor = 0
+    Check("vendor: nothing to sell for, no mark", P.TooltipLines(fresh, Coins, false)[1].left == "HouseLedger  8c")
 end
 
 do

@@ -1992,6 +1992,8 @@ local ARROW_DOWN = "NPE_ArrowDown"
 local RED = { 255, 32, 32, "ff2020" }
 local GREEN = { 32, 255, 32, "20ff20" }
 PriceLedger.DEAL_ICON = "|A:Bonus-Objective-Star:16:16:0:0|a"
+-- On a tooltip's price line when a vendor pays more than the house would after its cut (orange).
+PriceLedger.VENDOR_MARK = "|cffff8000vendor pays more|r"
 
 --- The Sell tab's advice in plain words, from the lowest listing's verdict. It says what the
 -- numbers on the tab mean; it never suggests or sets a price.
@@ -2272,8 +2274,23 @@ function PriceLedger.WindowLines(stats, coinText)
     return lines
 end
 
+--- What the house would pay for one after its cut, when a vendor pays more, or nil.
+-- @param info from PriceLedger.Lookup, with vendor (copper each) and cut (nil: 5% is assumed)
+-- @return copper after the cut, or nil
+local function VendorPaysMore(info)
+    if type(info.vendor) ~= "number" or info.vendor <= 0 then
+        return nil
+    end
+    local afterCut = PriceLedger.AfterCut(info.unit, info.cut or 0.05)
+    if afterCut < info.vendor then
+        return afterCut
+    end
+    return nil
+end
+
 --- Tooltip lines for one item.
--- @param info from PriceLedger.Lookup
+-- @param info from PriceLedger.Lookup; optional vendor (what a vendor pays for one) and cut (the
+--   house's cut) mark an item a vendor pays more for
 -- @param coinText function(copper) -> money text
 -- @param showDetails true adds the 1/3/7/14-day rows, std dev and deal
 -- @return nil, or a list of { left, right }. A line with a right side
@@ -2301,9 +2318,19 @@ function PriceLedger.TooltipLines(info, coinText, showDetails)
     if stale then
         text = text .. "  last seen " .. FormatStamp(info.seen)
     end
+    local afterCut = VendorPaysMore(info)
+    if afterCut then
+        text = text .. "  " .. PriceLedger.VENDOR_MARK
+    end
 
     local lines = { { left = text } }
+    -- The amounts behind the mark, with the other detail lines (last).
+    local vendorLine = afterCut and { left = "Vendor pays more",
+        right = coinText(info.vendor) .. " (here " .. coinText(afterCut) .. " after the cut)" }
     if not showDetails or type(stats) ~= "table" then
+        if showDetails and vendorLine then
+            lines[#lines + 1] = vendorLine
+        end
         return lines
     end
 
@@ -2328,6 +2355,9 @@ function PriceLedger.TooltipLines(info, coinText, showDetails)
             left = PriceLedger.DEAL_ICON .. " Good deal",
             right = Round(stats.dealPct * 100) .. "% under the " .. PriceLedger.BASELINE_DAYS .. "-day average",
         }
+    end
+    if vendorLine then
+        lines[#lines + 1] = vendorLine
     end
     return lines
 end

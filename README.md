@@ -73,6 +73,7 @@ Open the addon's CurseForge page, [HouseLedger](https://www.curseforge.com/wow/a
 **Tooltips:**
 1. **Hover any item** with a saved price: HouseLedger's line shows the last scanned price and its trend (green is cheaper than usual, red pricier, ⭐ a deal).
 2. **Hold Shift** for the average and range over 1, 3, 7 and 14 days. The Settings tab can show these without Shift.
+3. **Vendor pays more:** an orange note when a vendor pays more than the auction house would after its cut. Shift shows both amounts.
 
 <p align="center">
   <img src="docs/screenshots/houseledger-buy.png" alt="HouseLedger Buy tab: name search, quality and item level filters, sortable columns with an ilvl column, and a clicked row's saved prices with its price chart" width="420">

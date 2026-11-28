@@ -29,6 +29,12 @@ local function AddPriceLine(tooltip, data)
     -- Shift is read when the tooltip is built: hold it, then hover. A setting can always show them.
     local showDetails = HouseLedgerDB.settings.tooltipDetails
         or (type(IsShiftKeyDown) == "function" and IsShiftKeyDown() == true)
+    -- What a vendor pays for one (GetItemInfo's 11th value) and the house's cut, for the "vendor
+    -- pays more" mark. The goblin house's cut isn't known; TooltipLines assumes 5% there.
+    if C_Item and type(C_Item.GetItemInfo) == "function" then
+        info.vendor = select(11, C_Item.GetItemInfo(itemID))
+    end
+    info.cut = Price.HouseCut(U.PlayerHouseKey())
     local lines = Price.TooltipLines(info, U.CopperToText, showDetails)
     if lines == nil then
         return
