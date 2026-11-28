@@ -108,6 +108,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "AUCTION_HOUSE_SHOW" then
         -- The auctioneer is the npc unit now: a goblin one makes the window read the goblin house.
         state.openHouseKey = U.CurrentScanKey()
+        Favorites.HouseOpened()
         -- Hooks Blizzard's window even in combat; the rest waits for it to end.
         Window.PlaceFrame(false)
         if U.InCombat() then

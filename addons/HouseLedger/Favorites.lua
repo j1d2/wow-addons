@@ -27,6 +27,15 @@ Favorites.STAR_MARKUP = "|A:" .. STAR_ON .. ":12:12|a"
 -- SetFavoriteItem is hooked once.
 local hooked = false
 
+-- Blizzard's window searches the favorites itself each time it opens (its mixin's OnShow).
+-- Those results stay out of HouseLedger's list: favorites show there after a star click, ours or
+-- Blizzard's. The last search sent (SearchForFavorites or SendBrowseQuery, followed by hooks),
+-- when, whether our star asked for it, and when the house last opened.
+local search = { kind = nil, at = nil, ours = false, openedAt = nil }
+-- A favorites search this close to the house opening (in seconds) is Blizzard's own on opening:
+-- both happen in the same frame.
+local OPEN_SEARCH_WINDOW = 1
+
 --- Whether Blizzard's favorites can be read and changed now: the house is open and has loaded them.
 -- @return true when they can
 local function Available()
@@ -65,13 +74,50 @@ local function Remember(itemKey, on)
     HouseLedgerDB.favorites[itemKey.itemID] = on and true or nil
 end
 
---- Follows Blizzard's favorites from now on. Reads only: the hook runs after the game's own call.
+--- A favorites search went out (Blizzard's star, its window opening, or ours).
+local function OnFavoritesSearch()
+    search.kind, search.at = search.ours and "asked" or "favorites", U.Clock()
+    search.ours = false
+end
+
+--- Any other search went out: its results show as usual.
+local function OnBrowseSearch()
+    search.kind, search.ours = "browse", false
+end
+
+--- Our star button is about to search the favorites: show what comes back.
+function Favorites.MarkAsked()
+    search.ours = true
+end
+
+--- The auction house opened (AUCTION_HOUSE_SHOW).
+function Favorites.HouseOpened()
+    search.openedAt = U.Clock()
+end
+
+--- Whether the results in are Blizzard's own favorites search on opening its window, which only
+-- Blizzard's list should show. Checked when they arrive, so the order of the opening events
+-- doesn't matter.
+-- @return true for those results
+function Favorites.IsOpeningSearch()
+    return search.kind == "favorites" and search.openedAt ~= nil
+        and math.abs(search.at - search.openedAt) <= OPEN_SEARCH_WINDOW
+end
+
+--- Follows Blizzard's favorites and searches from now on. Reads only: each hook runs after the
+-- game's own call.
 function Favorites.Hook()
     local exists = type(C_AuctionHouse.SetFavoriteItem) == "function" -- reviewed: only checks the game has it, to hook it
     if hooked or type(hooksecurefunc) ~= "function" or not exists then
         return
     end
     hooksecurefunc(C_AuctionHouse, "SetFavoriteItem", Remember)
+    if type(C_AuctionHouse.SearchForFavorites) == "function" then
+        hooksecurefunc(C_AuctionHouse, "SearchForFavorites", OnFavoritesSearch)
+    end
+    if type(C_AuctionHouse.SendBrowseQuery) == "function" then
+        hooksecurefunc(C_AuctionHouse, "SendBrowseQuery", OnBrowseSearch)
+    end
     hooked = true
 end
 

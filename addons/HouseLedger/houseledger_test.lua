@@ -5055,6 +5055,53 @@ do
 end
 
 do
+    -- Blizzard's window searches the favorites itself each time it opens. That search fills only
+    -- Blizzard's list; a favorites search shows in ours when a star button was clicked.
+    Setup()
+    Load()
+    world.favorites["10:0:0"] = true
+    world.throttleReady = true
+    OpenHouse()
+    AsBlizzard(function() C_AuctionHouse.SearchForFavorites({}) end)
+    world.browseResults = BrowseResults(10, 10)
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    local panel = MainFrame().buyPanel
+    local function ShownCount()
+        local count = 0
+        for _, row in ipairs(ResultRows()) do
+            count = count + (row.shown and 1 or 0)
+        end
+        return count
+    end
+    Check("favorites on open: Blizzard's own search on opening leaves our list empty", ShownCount() == 0
+        and panel.listMessage.shown)
+    Check("favorites on open: the saved copy still learns from it", HouseLedgerDB.favorites[10] == true)
+
+    world.now = world.now + 30
+    AsBlizzard(function() C_AuctionHouse.SearchForFavorites({}) end)
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Check("favorites on open: a click on Blizzard's star later shows them here", ShownCount() == 1)
+
+    Click("Clear")
+    CloseHouse()
+    world.now = world.now + 30
+    OpenHouse()
+    Press(panel.favoritesButton)
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Check("favorites on open: our star right after opening still shows them", ShownCount() == 1)
+
+    Click("Clear")
+    CloseHouse()
+    world.now = world.now + 30
+    OpenHouse()
+    AsBlizzard(function() C_AuctionHouse.SearchForFavorites({}) end)
+    AsBlizzard(function() C_AuctionHouse.SendBrowseQuery({ searchString = "rod" }) end)
+    world.browseResults = BrowseResults(20, 22)
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Check("favorites on open: a search after it shows as usual", ShownCount() == 3)
+end
+
+do
     -- With no favorites, the search button says how to add one; nothing is sent.
     Setup()
     Load()
