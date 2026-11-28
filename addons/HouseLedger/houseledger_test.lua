@@ -4058,26 +4058,28 @@ do
         and entries[3].kind == "sold" and entries[3].count == 40 and entries[3].cut == 50)
     Fire("MAIL_INBOX_UPDATE")
     Check("history: looking at the mailbox again adds nothing", #entries == 3)
-    -- In game a returned stack of 59 came back as several stacks; its subject gave the size, and
-    -- taking some of them changed the first attachment's count between reads.
-    world.mail[#world.mail + 1] = { header = Header("Auction expired: Small Spider Leg (59)", 30, 20,
-        "|Hitem:1476|h[Small Spider Leg]|h") }
+    -- In game a goblin-house return's subject ended in a number that wasn't its count, and a mail
+    -- read before its attachment loaded counted 1.
+    world.mail[#world.mail + 1] = { header = Header("Auction expired: Small Spider Leg (59)", 30, nil, nil) }
     Fire("MAIL_INBOX_UPDATE")
-    world.mail[#world.mail].header = Header("Auction expired: Small Spider Leg (59)", 30, 1,
-        "|Hitem:1476|h[Small Spider Leg]|h")
-    Fire("MAIL_INBOX_UPDATE")
-    local spider = 0
-    for _, entry in ipairs(entries) do
-        if entry.itemID == 1476 then
-            spider = spider + 1
-            Check("history: a returned stack has the plain name and the whole count",
-                entry.name == "Small Spider Leg" and entry.count == 59)
+    local function Spider()
+        local found = {}
+        for _, entry in ipairs(entries) do
+            if entry.name:find("Spider", 1, true) then
+                found[#found + 1] = entry
+            end
         end
+        return found
     end
-    Check("history: one row for that mail, however many of its stacks were taken", spider == 1)
+    Check("history: a returned mail whose attachment hasn't loaded waits", #Spider() == 0)
+    world.mail[#world.mail].header = Header("Auction expired: Small Spider Leg (59)", 30, 19,
+        "|Hitem:5465|h[Small Spider Leg]|h")
+    Fire("MAIL_INBOX_UPDATE")
+    Check("history: then it counts its stack, under the item's plain name", #Spider() == 1
+        and Spider()[1].name == "Small Spider Leg" and Spider()[1].count == 19 and Spider()[1].itemID == 5465)
     table.remove(world.mail)
     for index = #entries, 1, -1 do
-        if entries[index].itemID == 1476 then
+        if entries[index].itemID == 5465 then
             table.remove(entries, index)
         end
     end
