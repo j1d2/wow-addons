@@ -60,6 +60,17 @@ local showKey = "all"
 local marketList = {}
 local marketOffset = 0
 local marketCache
+
+--- The Market lists for the house the window reads, worked out once per scan (marketCache).
+-- @return the lists (PriceLedger.Market), and the house or nil
+local function MarketData()
+    local house = U.MarketHouse()
+    if marketCache == nil or marketCache.house ~= house or marketCache.scannedAt ~= (house and house.scannedAt) then
+        marketCache = Price.Market(house)
+        marketCache.house = house
+    end
+    return marketCache, house
+end
 -- Where the details charts start from the window's left, clear of the overview's lines (an
 -- average like "(avg 5,799)" ends near 365 in game). An item chart starts further right only when
 -- its price lines need the room, and is never narrower than CHART_MIN_WIDTH (past that, the lines
@@ -105,9 +116,10 @@ local function SetListMessage(text)
     end
 end
 
---- Shows the red "haven't scanned today" line while the start message shows and the house the
--- window reads has no scan from today (local day). Recomputed when the message changes, when
--- the house opens and after a scan; it never scans.
+--- Under the start message: the red "haven't scanned today" line while the house the window
+-- reads has no scan from today (local day), and the deals line while its last scan found deals
+-- (a click opens Market's Deals view). Recomputed when the message changes, when the house opens
+-- and after a scan; it never scans or searches.
 function Buy.RefreshScanReminder()
     local reminder = ui.buyPanel and ui.buyPanel.scanReminder
     if reminder == nil then
@@ -116,7 +128,17 @@ function Buy.RefreshScanReminder()
     local message = ui.buyPanel.listMessage
     local starting = message:IsShown() and message:GetText() == C.BUY_START and not ui.buyPanel.marketMode
     local house = (HouseLedgerDB.houses or {})[U.ViewHouseKey()]
-    reminder:SetShown(starting and not Price.ScannedToday(house, time()))
+    local remind = starting and not Price.ScannedToday(house, time())
+    reminder:SetShown(remind)
+    local line = ui.buyPanel.dealsLine
+    local deals = starting and #MarketData().deals or 0
+    if deals > 0 then
+        line:ClearAllPoints()
+        line:SetPoint("TOP", remind and reminder or message, "BOTTOM", 0, -14)
+        line:SetText(string.format("Your last scan (%s) found %d %s. Click to see them.",
+            U.AgoText(math.max(0, time() - marketCache.scannedAt)), deals, deals == 1 and "deal" or "deals"))
+    end
+    line:SetShown(deals > 0)
 end
 Buy.SetListMessage = SetListMessage
 
@@ -267,11 +289,7 @@ end
 --- Rebuilds the Market rows for the chosen view. The three lists are worked out once per scan.
 -- Reads saved data only.
 function Buy.RefreshMarket()
-    local house = U.MarketHouse()
-    if marketCache == nil or marketCache.house ~= house or marketCache.scannedAt ~= (house and house.scannedAt) then
-        marketCache = Price.Market(house)
-        marketCache.house = house
-    end
+    local _, house = MarketData()
     marketList = {}
     local key = C.MARKET_VIEWS[state.marketView].key
     -- Favorites change between scans, so that view is worked out every time (it is short).

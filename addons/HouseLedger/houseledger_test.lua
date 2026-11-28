@@ -2173,6 +2173,49 @@ end
 -- ---------------------------------------------------------------------
 
 do
+    -- The deals line under the Buy tab's start message: what the last scan found, one click to see.
+    Setup()
+    world.now = 1762900000
+    local P = HouseLedgerPrice
+    local db = P.EmptyDB()
+    for day = 1, 5 do
+        local best = {}
+        P.Consider(best, 1, 1, day < 5 and 100 or 50, "Cheap Today", 2)
+        P.Consider(best, 6, 1, day < 5 and 200 or 120, "Also Cheap", 2)
+        P.Commit(db, "Alliance|TestRealm", best, world.now - (5 - day) * 24 * 60 * 60 - 2 * 60 * 60)
+    end
+    _G.HouseLedgerDB = db
+    Load()
+    OpenHouse()
+    local panel = MainFrame().buyPanel
+    local line = panel.dealsLine
+    Check("deals line: under the start message, the last scan's deals and its age", line.shown
+        and line.text == "Your last scan (2 h ago) found 2 deals. Click to see them."
+        and not panel.scanReminder.shown)
+    Check("deals line: sends nothing", #world.browseQueries == 0 and world.replicateCalls == 0)
+    line:GetScript("OnClick")(line)
+    Check("deals line: a click opens Market's Deals view", MainFrame().selectedTab == 2 and panel.marketMode
+        and Picked(panel.marketDropdown) == "Deals" and #world.browseQueries == 0)
+    Click("Buy")
+    world.now = world.now + 24 * 60 * 60
+    CloseHouse()
+    OpenHouse()
+    Check("deals line: the next day, under the red reminder, still one click away", line.shown
+        and panel.scanReminder.shown and line.points[#line.points][2] == panel.scanReminder)
+    world.browseResults = BrowseResults(10, 12)
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Check("deals line: gone once a search fills the list", not line.shown)
+end
+
+do
+    -- No deals at the last scan, or no scan yet: no line.
+    Setup()
+    Load()
+    OpenHouse()
+    Check("deals line: none without a scan", not MainFrame().buyPanel.dealsLine.shown)
+end
+
+do
     Setup({ listings = { Listing(1, 1, 50, true) } })
     world.now = 1762900000
     local P = HouseLedgerPrice

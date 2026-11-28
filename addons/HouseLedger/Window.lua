@@ -85,6 +85,12 @@ local function SelectTab(id)
     end
 end
 
+--- The deals line's click: Market's Deals view, from saved data (it sends nothing).
+function Window.ShowDeals()
+    SelectTab(C.MARKET_TAB)
+    Buy.SetMarketView(1)
+end
+
 --- One of the Buy and Sell tabs under the window, like the auction house's own.
 -- One tab: Blizzard's tab look, and the game's secure click button.
 -- Once linked (LinkTabs), a click makes the game itself press
@@ -303,6 +309,14 @@ function Window.Build()
     reminder:SetText(C.SCAN_REMINDER)
     reminder:Hide()
     ui.buyPanel.scanReminder = reminder
+    -- Under them, what the last scan found: a click opens Market's Deals view (saved data only).
+    local dealsLine = CreateFrame("Button", nil, ui.buyPanel)
+    dealsLine:SetSize(400, 20)
+    dealsLine:SetNormalFontObject("GameFontNormal")
+    dealsLine:SetHighlightFontObject("GameFontHighlight")
+    dealsLine:SetScript("OnClick", Window.ShowDeals)
+    dealsLine:Hide()
+    ui.buyPanel.dealsLine = dealsLine
     for index = 1, C.VISIBLE_ROWS do
         ui.rows[index] = Buy.BuildRow(list, index)
     end
