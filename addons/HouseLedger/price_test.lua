@@ -960,7 +960,8 @@ do
     Check("warn: under half the usual price", #warnings == 1 and warnings[1]:find("under half the usual", 1, true))
     Check("warn: over 3 times the usual price", P.PostWarnings(301, { typical = 100 })[1]:find("over 3 times", 1, true))
     Check("warn: under half the cheapest listing", P.PostWarnings(9, nil, 20)[1]:find("cheapest listing", 1, true))
-    Check("warn: under what a vendor pays after the cut", P.PostWarnings(20, nil, nil, 20, 0.05)[1]:find("vendor", 1, true)
+    Check("warn: under what a vendor pays after the cut, naming the after-cut amount",
+        P.PostWarnings(20, nil, nil, 20, 0.05)[1] == "under what a vendor pays (20c) once the cut is taken (you get 19c)"
         and #P.PostWarnings(20, nil, nil, 19, 0.05) == 0)
     Check("warn: a fair price has none", #P.PostWarnings(100, { typical = 100 }, 95, 10, 0.05) == 0)
 

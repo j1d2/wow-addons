@@ -79,10 +79,18 @@ local function SetPrice(copper)
     boxes.copper:SetText(tostring(copper % COPPER_PER_SILVER))
 end
 
+--- Whether the dropped item is still in its bag slot. A posted copy (or a whole posted stack)
+-- leaves the slot empty, and the game's deposit and count calls throw on an empty slot.
+-- @return true while the slot holds the item
+local function ItemThere()
+    return item ~= nil and item.location ~= nil and C_Item.DoesItemExist(item.location)
+        and C_Item.GetItemID(item.location) == item.itemID
+end
+
 --- How many of the item are in the bags to post, or 0.
 -- @return the count
 local function Available()
-    if item == nil or item.location == nil or not C_Item.DoesItemExist(item.location) then
+    if not ItemThere() then
         return 0
     end
     if not item.commodity then
@@ -104,7 +112,7 @@ end
 -- @return copper, or nil
 local function Deposit()
     local quantity = Quantity()
-    if item == nil or item.location == nil or quantity < 1 then
+    if not ItemThere() or quantity < 1 then
         return nil
     end
     if item.commodity then
@@ -144,7 +152,7 @@ local function RefreshButton()
         text = "Posting..."
     end
     panel.postButton:SetText(text)
-    local ready = item ~= nil and item.location ~= nil and TypedPrice() > 0 and Quantity() >= 1
+    local ready = ItemThere() and TypedPrice() > 0 and Quantity() >= 1
         and Quantity() <= Available() and step ~= "posting"
     panel.postButton:SetEnabled(ready)
 end
@@ -152,7 +160,7 @@ end
 --- Deposit and what the sale would bring in after the house's cut.
 local function RefreshMoney()
     local panel = ui.postPanel
-    if item == nil or item.location == nil then
+    if not ItemThere() then
         panel.moneyText:SetText("")
         return
     end
@@ -189,6 +197,8 @@ function Post.Refresh()
     panel.qtyLabel:SetText((usable and not item.commodity) and "One copy per post" or "How many")
     if item ~= nil and item.location == nil then
         panel.reasonText:SetText("Drop the item on the slot above to post it from here.")
+    elseif item ~= nil and not ItemThere() then
+        panel.reasonText:SetText("It left that bag slot (posted or moved). Drop it on the slot again to post more.")
     end
     RefreshMoney()
     RefreshButton()

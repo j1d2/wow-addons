@@ -2907,8 +2907,11 @@ function PriceLedger.PostWarnings(price, stats, cheapestOther, vendor, cut)
     if cheapestOther and price < cheapestOther * 0.5 then
         warnings[#warnings + 1] = "under half the cheapest listing (" .. coins(cheapestOther) .. ")"
     end
-    if vendor and vendor > 0 and PriceLedger.AfterCut(price, cut or 0.05) < vendor then
-        warnings[#warnings + 1] = "under what a vendor pays (" .. coins(vendor) .. ")"
+    -- Says the after-cut amount: a price just over the vendor's reads as a mistake otherwise.
+    local afterCut = PriceLedger.AfterCut(price, cut or 0.05)
+    if vendor and vendor > 0 and afterCut < vendor then
+        warnings[#warnings + 1] = "under what a vendor pays (" .. coins(vendor) .. ") once the cut is taken (you get "
+            .. coins(afterCut) .. ")"
     end
     return warnings
 end

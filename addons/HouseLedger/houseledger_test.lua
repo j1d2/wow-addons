@@ -475,7 +475,13 @@ local function Setup(opts)
         -- Posting: world.posts records each call; world.postNeedsConfirm is the game's answer.
         GetAvailablePostCount = function(location) return location.count or 1 end,
         CalculateCommodityDeposit = function(_, duration, quantity) return quantity * duration end,
-        CalculateItemDeposit = function(_, duration) return 5 * duration end,
+        -- Like the game's: an empty bag slot (a posted copy) is a usage error, not nil.
+        CalculateItemDeposit = function(location, duration)
+            if world.itemGone then
+                error("bad argument #1 to 'CalculateItemDeposit'")
+            end
+            return 5 * duration
+        end,
         PostCommodity = function(location, duration, quantity, price)
             world.posts[#world.posts + 1] = { kind = "commodity", itemID = location.itemID, duration = duration,
                 quantity = quantity, price = price }
@@ -4175,6 +4181,17 @@ do
         and world.posts[#world.posts].kind == "item" and world.posts[#world.posts].quantity == 1
         and world.posts[#world.posts].price == 899 and world.posts[#world.posts].bid == nil)
     Check("post: never touches Blizzard's window", (world.houseCalls or 0) == 0)
+
+    -- In game: the posted copy left its bag slot, then a tab click threw in CalculateItemDeposit
+    -- and the window stayed on Sell.
+    Fire("AUCTION_HOUSE_AUCTION_CREATED", 79)
+    world.itemGone = true
+    local ok = pcall(Click, "Auctions")
+    Check("post: after the copy left the bags, another tab still opens", ok and MainFrame().sellPanel.shown == false)
+    Click("Sell")
+    Check("post: and Sell shows no deposit and no Post for the empty slot, and says why", panel.moneyText.text == ""
+        and not panel.postButton.enabled and panel.reasonText.text:find("Drop it on the slot again", 1, true))
+    world.itemGone = false
 
     Click("Reset")
     Check("post: Reset empties it", not panel.postButton.enabled and boxes.copper.text == "")
