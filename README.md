@@ -167,7 +167,7 @@ Its Buy and Sell tabs switch Blizzard's tabs too, and the reverse.
 
 - **Open it** with `/unmaker` (or the short `/um`), or the **Unmaker** button above your bags.
 - **Every Uncommon, Rare and Epic** weapon and armor piece in your bags is listed, with its item level and vendor price. **Uncheck** what you want to keep; Unmaker remembers. Filter by quality and item level, and click a heading to sort.
-- **Disenchant next** disenchants the next checked item. One click or key press per item, which is Blizzard's rule. Set its key with the **Set key** button beside it, or drag the small icon next to it onto an action bar.
+- **Disenchant next** disenchants the next checked item. One click or key press per item, which is Blizzard's rule. Give it a key, or put it on an action bar, from the **Settings** tab.
 - **Compact view:** the condense button in the title bar shrinks the window to the next item and its button, for a corner of your screen.
 - **Epics and soulbound gear start unchecked.** Change that on the **Settings** tab.
 - **What it gives:** the **Gives** column shows each item's likely materials and their chances, and every item tooltip (bags, links, the auction house) says what it disenchants into. Once you've disenchanted 5 of a kind of item, your own results replace the guide's numbers.
@@ -184,7 +184,7 @@ Its Buy and Sell tabs switch Blizzard's tabs too, and the reverse.
 2. **Filters:** pick a quality ("Rare & down", "Uncommon & down") and an item level range. The line under the list says how many items the filters hide.
 3. **Headings:** click Item, ilvl or Vendor to sort, and again to reverse. **Vendor** is what a vendor would pay for the item.
 4. **Checkboxes:** uncheck what you want to keep. Unmaker remembers.
-5. **Disenchant next:** one click disenchants the next checked item shown in the list (filters and sorting change which one is next). Left of it, **Set key** takes the next key you press (with Shift, Ctrl or Alt if you like; a key that already does something asks you to press it again; Escape cancels; right-click clears it), and the small icon goes on an action bar: drag it to a slot. It's a macro named "Unmaker" that clicks this button. The key also shows in the game's Key Bindings menu.
+5. **Disenchant next:** one click disenchants the next checked item shown in the list (filters and sorting change which one is next). Its key and action bar icon are on the **Settings** tab: **Set key** takes the next key you press (with Shift, Ctrl or Alt if you like; a key that already does something asks first, and you click "Use X?" to take it; Escape cancels; right-click clears it), and the small icon beside it goes on an action bar: drag it to a slot. It's a macro named "Unmaker" that clicks this button. The key also shows in the game's Key Bindings menu.
 6. **Disenchant selected:** disenchants only the row you clicked, if it's checked.
 7. **Tabs:** Items, Stats, History, Kept and Settings.
 
@@ -234,7 +234,7 @@ Its Buy and Sell tabs switch Blizzard's tabs too, and the reverse.
 - Before every cast, Unmaker checks the bag slot still holds that exact item. If your bags changed, nothing happens and the list updates.
 - Items in a saved equipment set are hidden.
 - If a disenchant fails (you moved, say), the item stays on the list and the window shows the game's reason. If the game won't disenchant an item at all, uncheck it.
-- **Settings tab:** keep epics, keep soulbound gear, hide equipment-set items, open when you loot gear to disenchant, open and close with your bags, and show or hide the Unmaker button above your bags.
+- **Settings tab:** keep epics, keep soulbound gear, hide equipment-set items, open when you loot gear to disenchant, open and close with your bags, show or hide the Unmaker button above your bags, and give **Disenchant next** a key or an action bar icon.
 - With a fast-loot addon the button may stay locked a little longer. It unlocks by itself after 10 seconds.
 - **Stats tab:** items unmade this session, today, lifetime and in your best session; counts by quality; your most-unmade item, best item and busiest day; and lifetime materials. Pick all your characters together or one of them from the dropdown at the top. A 14-day chart shows how many you unmade each day.
 - **History tab:** your last 500 disenchants (up to 10,000 from Settings), newest first, and who unmade each. Pick a character from the dropdown to see only theirs. Click **Item**, **ilvl**, **Who** or **When** to sort, and again to reverse.
