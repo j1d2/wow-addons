@@ -563,10 +563,6 @@ end
 
 --- Combat ended: catch up on the window changes the game blocked.
 function Window.OnCombatEnded()
-    if state.bagButtonsPending and ui.priceCheck then
-        state.bagButtonsPending = false
-        PC.MakeBagButtons()
-    end
     if ui.frame and state.scanState == "idle" then
         -- Catch up on what combat held back, if the game counted these as protected.
         Scan.RefreshButton()

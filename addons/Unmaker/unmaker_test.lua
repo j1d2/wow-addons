@@ -96,9 +96,11 @@ end
 
 function FrameMethods:SetScript(event, fn) self.scripts[event] = fn end
 function FrameMethods:GetScript(event) return self.scripts[event] end
+-- Like the game's: each hook runs after the ones before it.
 function FrameMethods:HookScript(event, fn)
     self.hooks = self.hooks or {}
-    self.hooks[event] = fn
+    local before = self.hooks[event]
+    self.hooks[event] = before and function(...) before(...) fn(...) end or fn
 end
 function FrameMethods:Show() self.shown = true end
 function FrameMethods:Hide() self.shown = false end
@@ -161,6 +163,9 @@ function FrameMethods:RegisterForDrag(...) self.drag = table.concat({ ... }, ","
 -- Where the window's corners are on screen (a test sets left and top).
 function FrameMethods:GetLeft() return self.left end
 function FrameMethods:GetTop() return self.top end
+function FrameMethods:GetRight() return self.right end
+function FrameMethods:GetCenter() return self.centerX, self.centerY end
+function FrameMethods:GetEffectiveScale() return self.scale or 1 end
 function FrameMethods:SetWidth(width) self.width = width end
 for _, method in ipairs({ "SetAllPoints", "SetColorTexture", "SetJustifyH", "SetJustifyV",
     "SetWordWrap",
@@ -275,6 +280,9 @@ local function Load(setup)
     _G.UnmakerDB = setup.db
     _G.UnmakerCharDB = setup.charDB
     _G.UIParent = NewFrame("Frame", "UIParent")
+    -- C_Timer.After(0, fn) runs fn when a test calls RunTimers.
+    world.timers = {}
+    _G.C_Timer = { After = function(_, fn) world.timers[#world.timers + 1] = fn end }
     _G.ContainerFrame1 = NewFrame("Frame", "ContainerFrame1")
     _G.ContainerFrameCombinedBags = NewFrame("Frame", "ContainerFrameCombinedBags")
     _G.CreateFrame = function(kind, name, parent, template)
@@ -866,14 +874,10 @@ do
     _G.UnmakerDB.settings.openOnBags = true
     world.callbacks["ContainerFrame.OpenBag"]()
     Check("with Open with my bags on, it opens when there is something to disenchant", _G.UnmakerFrame.shown)
-    local bagButton
-    for _, f in ipairs(world.frames) do
-        if f.parent == _G.ContainerFrameCombinedBags and f.text == "Unmaker" then
-            bagButton = f
-        end
-    end
-    Check("the bag window has an Unmaker button", bagButton ~= nil and bagButton.shown)
-    bagButton:GetScript("OnClick")(bagButton)
+    local bagButton = _G.UnmakerOpenButton
+    Check("the Unmaker button shows with the bags, its own frame, not the bag window's", bagButton ~= nil
+        and bagButton.shown and bagButton.parent == _G.UIParent)
+    bagButton:GetScript("OnClick")(bagButton, "LeftButton")
     Check("which closes and opens the window", not _G.UnmakerFrame.shown)
 
     local box
@@ -884,7 +888,7 @@ do
     end
     box:SetChecked(false)
     box:GetScript("OnClick")(box)
-    Check("Settings can hide the bag button", _G.UnmakerDB.settings.bagButton == false and not bagButton.shown)
+    Check("Settings can hide the button", _G.UnmakerDB.settings.bagButton == false and not bagButton.shown)
     box:SetChecked(true)
     box:GetScript("OnClick")(box)
     Check("and show it again", bagButton.shown)
@@ -965,13 +969,70 @@ end
 do
     -- Saved with the bag button off: it starts hidden.
     Start({ bags = StandardBags(), db = { settings = { bagButton = false } } })
-    local hidden = true
-    for _, f in ipairs(world.frames) do
-        if f.parent == _G.ContainerFrameCombinedBags and f.text == "Unmaker" then
-            hidden = hidden and not f.shown
+    Check("a saved choice to hide the button holds after a reload", not _G.UnmakerOpenButton.shown)
+end
+
+do
+    -- The Unmaker button follows the bag windows, can be dragged anywhere, and shows in combat.
+    -- A /reload in combat: the window waits for the fight to end, the button doesn't.
+    Load({ bags = StandardBags() })
+    world.inCombat = true
+    Fire("ADDON_LOADED", "Unmaker")
+    local bags, single = _G.ContainerFrameCombinedBags, _G.ContainerFrame1
+    bags.right, bags.top = 1500, 400
+    local button = _G.UnmakerOpenButton
+    Check("button: made at once in combat, before the window", button ~= nil and button.shown
+        and _G.UnmakerFrame == nil and world.blocked == 0)
+    button:GetScript("OnClick")(button, "RightButton")
+    Check("button: over the right edge of the open bag window, its corner copied, never anchored to it",
+        button.shown and button.point[1] == "BOTTOMRIGHT" and button.point[2] == _G.UIParent
+        and button.point[4] == 1500 and button.point[5] == 402)
+    local function RunTimers()
+        local timers = world.timers
+        world.timers = {}
+        for _, fn in ipairs(timers) do
+            fn()
         end
     end
-    Check("a saved choice to hide the bag button holds after a reload", hidden)
+    bags.shown, single.shown = false, false
+    bags.hooks.OnHide(bags)
+    RunTimers()
+    Check("button: hides when the bags close", not button.shown)
+    single.shown, single.right, single.top = true, 1600, 300
+    single.hooks.OnShow(single)
+    RunTimers()
+    Check("button: shows again over the bag window that opened", button.shown and button.point[4] == 1600)
+    world.inCombat = false
+    Fire("PLAYER_REGEN_ENABLED")
+
+    button.centerX, button.centerY = 300.4, 500.6
+    button:GetScript("OnDragStart")(button)
+    button:GetScript("OnDragStop")(button)
+    Check("button: a drag keeps its spot, not the game's layout file", _G.UnmakerDB.buttonSpot.x == 300
+        and _G.UnmakerDB.buttonSpot.y == 501 and button.point[1] == "CENTER" and not button.userPlaced)
+
+    single.shown = false
+    single.hooks.OnHide(single)
+    RunTimers()
+    Check("button: with no bag window open, the default hides it", not button.shown)
+    local box
+    for _, f in ipairs(world.frames) do
+        if f.kind == "CheckButton" and f.key == "bagButtonWithBags" then
+            box = f
+        end
+    end
+    box:SetChecked(false)
+    box:GetScript("OnClick")(box)
+    Check("button: with 'only while my bags are open' off, it stays on the screen (a bag addon)",
+        button.shown and _G.UnmakerDB.settings.bagButtonWithBags == false)
+    button:GetScript("OnClick")(button, "RightButton")
+    Check("button: a right-click forgets the spot; with no bags, near the bottom right",
+        _G.UnmakerDB.buttonSpot == nil and button.point[3] == "BOTTOMRIGHT")
+    world.tooltipLines = {}
+    button:GetScript("OnEnter")(button)
+    Check("button: its hover says how to move it and put it back", world.tooltipLines[1] == "Unmaker"
+        and world.tooltipLines[2]:find("right-click", 1, true) ~= nil)
+    button:GetScript("OnLeave")(button)
 end
 
 do

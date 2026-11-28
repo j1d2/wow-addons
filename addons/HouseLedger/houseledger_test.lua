@@ -92,6 +92,9 @@ function FrameMethods:Raise() NoteIfBlocked(self) self.raised = (self.raised or 
 function FrameMethods:SetWidth(width) NoteIfBlocked(self) self.width = width end
 function FrameMethods:GetWidth() return self.width end
 function FrameMethods:GetRight() return self.right end
+function FrameMethods:GetTop() return self.top end
+function FrameMethods:GetCenter() return self.centerX, self.centerY end
+function FrameMethods:GetEffectiveScale() return self.scale or 1 end
 function FrameMethods:GetHeight() return self.height end
 -- Text width: world.charWidth per character (0 unless a test sets it).
 function FrameMethods:GetStringWidth() return #(self.text or "") * (world.charWidth or 0) end
@@ -3096,10 +3099,10 @@ do
         and rows[1].nameText.text == "Bolt of Linen Cloth" and not list.shown)
     Check("Price Check: still nothing sent to the auction house", #world.browseQueries == 0)
 
-    local button = window.bagButtons[1]
-    Check("a Price Check button sits above the bags", button ~= nil and button.shown and button.text == "Price Check"
-        and button.parent == _G.ContainerFrameCombinedBags and window.bagButtons[2].parent == _G.ContainerFrame1)
-    button:GetScript("OnClick")(button)
+    local button = window.button
+    Check("a Price Check button shows with the bags, its own frame, not the bag window's", button ~= nil
+        and button.shown and button.text == "Price Check" and button.parent == _G.UIParent)
+    button:GetScript("OnClick")(button, "LeftButton")
     Check("which closes and opens the window", not window.shown)
     Check("each column heading is there to sort by", window.headerTexts.name.text == "Item"
         and window.headerTexts.price.text == "Price" and window.headerTexts.trend.text == "Trend")
@@ -3217,8 +3220,7 @@ do
     local boxes = MainFrame().settingsPanel.boxes
     boxes.priceCheckButton:SetChecked(false)
     boxes.priceCheckButton:GetScript("OnClick")(boxes.priceCheckButton)
-    local buttons = _G.HouseLedgerPriceCheck.bagButtons
-    Check("the bag button can be turned off in Settings", not buttons[1].shown and not buttons[2].shown)
+    Check("the Price Check button can be turned off in Settings", not _G.HouseLedgerPriceCheck.button.shown)
     _G.SlashCmdList.HOUSELEDGERPC("")
     Check("/pc still opens Price Check", _G.HouseLedgerPriceCheck.shown
         and _G.HouseLedgerPriceCheck.status.text == "Type 2 letters of an item's name.")
@@ -3347,27 +3349,73 @@ do
 end
 
 do
-    -- A /reload in combat: Price Check works, but its bag buttons wait for the fight to end.
+    -- The Price Check button: its own frame, so it shows with a bag addon (Bagnon) too; dragged
+    -- anywhere, its spot kept; in combat nothing waits, as it is never anchored to a bag window.
     Setup()
-    _G.ContainerFrameCombinedBags.protected = true
-    _G.ContainerFrame1.protected = true
+    local bags, single = _G.ContainerFrameCombinedBags, _G.ContainerFrame1
+    bags.protected, single.protected = true, true
+    bags.right, bags.top, bags.scale = 1500, 400, 1
     world.inCombat = true
     Load()
     local window = _G.HouseLedgerPriceCheck
-    Check("in combat Price Check is built, but no bag button yet", window ~= nil and #window.bagButtons == 0)
-    _G.SlashCmdList.HOUSELEDGERPC("")
-    Check("/pc works in combat", window.shown)
+    local button = window.button
+    Check("button: made at once, even in combat, and shown with the bags", button ~= nil and button.shown
+        and (world.blocked or 0) == 0)
+    local point = button.points[#button.points]
+    Check("button: over the right of the open bag window, its corner copied, never anchored to it",
+        point[1] == "BOTTOMRIGHT" and point[2] == _G.UIParent and point[4] == 1500 - 84 and point[5] == 402)
     world.inCombat = false
     Fire("PLAYER_REGEN_ENABLED")
-    Check("after combat the bag buttons are made", #window.bagButtons == 2 and window.bagButtons[1].shown)
 
-    world.inCombat = true
-    HouseLedgerDB.settings.priceCheckButton = false
-    window.updateBagButtons()
-    Check("in combat a setting change waits", window.bagButtons[1].shown and (world.blocked or 0) == 0)
-    world.inCombat = false
-    Fire("PLAYER_REGEN_ENABLED")
-    Check("and applies when combat ends", not window.bagButtons[1].shown)
+    -- Only while the bags are open (the default): it follows them, a frame later.
+    bags.shown, single.shown = false, false
+    bags.scripts.OnHide(bags)
+    RunTimers()
+    Check("button: hides when the bags close", not button.shown)
+    single.shown, single.right, single.top = true, 1600, 300
+    single.scripts.OnShow(single)
+    RunTimers()
+    point = button.points[#button.points]
+    Check("button: shows again over the bag window that opened", button.shown and point[4] == 1600 - 84)
+
+    -- Dragged: the spot is kept, and wins over the bag window.
+    button.centerX, button.centerY = 300.4, 500.6
+    button:GetScript("OnDragStart")(button)
+    button:GetScript("OnDragStop")(button)
+    Check("button: a drag keeps its spot", HouseLedgerDB.buttonSpot.x == 300 and HouseLedgerDB.buttonSpot.y == 501)
+    point = button.points[#button.points]
+    Check("button: and puts it there", point[1] == "CENTER" and point[4] == 300 and point[5] == 501)
+
+    -- With a bag addon, Blizzard's bag windows never open: the setting keeps it on the screen.
+    single.shown = false
+    single.scripts.OnHide(single)
+    RunTimers()
+    Check("button: no bag window open, the default hides it", not button.shown)
+    HouseLedgerDB.settings.priceCheckWithBags = false
+    OpenHouse()
+    Click("Settings")
+    local boxes = MainFrame().settingsPanel.boxes
+    boxes.priceCheckWithBags:SetChecked(false)
+    boxes.priceCheckWithBags:GetScript("OnClick")(boxes.priceCheckWithBags)
+    Check("button: with 'only while my bags are open' off, it stays on the screen", button.shown
+        and HouseLedgerDB.settings.priceCheckWithBags == false)
+
+    -- A right-click puts it back over the bags; with none open, near the bottom right.
+    button:GetScript("OnClick")(button, "RightButton")
+    point = button.points[#button.points]
+    Check("button: a right-click forgets the spot", HouseLedgerDB.buttonSpot == nil and point[1] == "BOTTOMRIGHT"
+        and point[2] == _G.UIParent and point[3] == "BOTTOMRIGHT")
+    local lines = {}
+    _G.GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+    button:GetScript("OnEnter")(button)
+    Check("button: its hover says how to move it and put it back", lines[1] == "Price Check"
+        and lines[2]:find("Drag", 1, true) ~= nil and lines[2]:find("right-click", 1, true) ~= nil)
+    button:GetScript("OnLeave")(button)
+    _G.GameTooltip.AddLine = nil
+
+    local saved = HouseLedgerPrice.EnsureDB({ buttonSpot = { x = "a", y = 2 } })
+    Check("button: a damaged saved spot is dropped", saved.buttonSpot == nil
+        and HouseLedgerPrice.EnsureDB({ buttonSpot = { x = 1, y = 2 } }).buttonSpot.x == 1)
 end
 
 -- ---------------------------------------------------------------------

@@ -90,7 +90,7 @@ HouseLedger loads in this order:
 | `Sell.lua` | The Sell tab (`ns.Sell`). |
 | `Purchase.lua` | Buying from Buy and Market: the picked row's Buy (one item search), the listings, Buy and Confirm (`ns.Purchase`). Settings `confirmItemBuys`/`confirmStackBuys` (default on) skip Confirm: gear buys on Buy, a stackable confirms on a quote not above the listings. The only file the `policy` check lets buy. |
 | `Post.lua` | Posting from the Sell tab (`ns.Post`): price, how many, how long, warnings, Confirm, Post. The only file the `policy` check lets post. |
-| `PriceCheck.lua` | The `/pc` window and its bag button (`ns.PC`). |
+| `PriceCheck.lua` | The `/pc` window and its button: its own frame on `UIParent`, placed over the open bag window by copying its corner (never anchored to it, so it never becomes protected), draggable to `HouseLedgerDB.buttonSpot` (`ns.PC`). |
 | `History.lua` | The History tab: buys and sales from HouseLedger's own buys and the auction house mail (`ns.History`; the pure records are in `PriceLedger`). Reads the mailbox only. |
 | `Auctions.lua` | The Auctions tab: the player's own auctions, linked to Blizzard's Auctions tab like Buy and Sell (`Window.lua`); one ask per click, by Blizzard's list as it opens or by `QueryOwnedAuctions` when that list was already open, saved per house and character, and compared with the last scan (`ns.Auctions`; the pure parts are in `PriceLedger`). Never cancels; never reads the bidder. |
 | `Settings.lua` | The Settings tab (`ns.Settings`). |
