@@ -51,8 +51,8 @@ layout.SETTING_GAP = 28
 layout.KEY_WIDTH, layout.BAR_SIZE = 90, 24
 -- The title bar's condense button: the close button's size, 1 left of it (as on the World Map).
 layout.TOGGLE_SIZE = 24
--- The compact view: the next item, the count and status lines, and the bottom row.
-layout.COMPACT_WIDTH, layout.COMPACT_HEIGHT = 320, 180
+-- The compact view: the next item, the count line, one status line, and the bottom row.
+layout.COMPACT_WIDTH, layout.COMPACT_HEIGHT, layout.COMPACT_STATUS_HEIGHT = 320, 150, 14
 local SORT_FIRST_ASCENDING = { name = true, ilvl = false, vendor = false }
 -- History headings that sort A to Z (the rest sort highest or newest first).
 local HISTORY_ASCENDING = { name = true, who = true }
@@ -1517,6 +1517,8 @@ function quick.SetCompact(on)
         countText:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -(layout.LIST_START + layout.LIST_HEIGHT + 8))
     end
     countText:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+    -- One line in the compact view (a longer message ends in "..."), so it clears the button bar.
+    statusText:SetHeight(on and layout.COMPACT_STATUS_HEIGHT or layout.TEXT_HEIGHT - 20)
     Render()
 end
 

@@ -462,6 +462,20 @@ local function ShownRows()
     return shown
 end
 
+--- The Items tab's status line (its second font string, after the count).
+-- @return the font string
+local function StatusLine()
+    local seen = 0
+    for _, f in ipairs(world.frames) do
+        if f.kind == "FontString" and f.parent == _G.UnmakerNextButton.parent then
+            seen = seen + 1
+            if seen == 2 then
+                return f
+            end
+        end
+    end
+end
+
 --- The full text of the window's count and status lines.
 -- @return count text, status text
 local function Lines()
@@ -1687,7 +1701,8 @@ do
         _G.UnmakerNextButton.height == 22 and _G.UnmakerNextButton.point[5] == 4
         and _G.UnmakerSelectedButton.height == 22 and _G.UnmakerSelectedButton.point[5] == 4)
     toggle:Minimize()
-    Check("compact: smaller window", window.width == 320 and window.height == 180)
+    Check("compact: smaller window, with one status line", window.width == 320 and window.height == 150
+        and StatusLine().height == 14)
     Check("compact: no list, filters, tabs or Disenchant selected", #ShownRows() == 0 and not panel.filterRow.shown
         and not panel.header.shown and not _G.UnmakerFrameTab1.shown and not _G.UnmakerSelectedButton.shown)
     Check("compact: Disenchant next stays", _G.UnmakerNextButton.shown)
@@ -1707,7 +1722,7 @@ do
     Fire("PLAYER_REGEN_ENABLED")
     Check("compact: the full view comes back when the fight ends", window.width == 480 and #ShownRows() > 0 and panel.filterRow.shown
         and _G.UnmakerFrameTab1.shown and _G.UnmakerSelectedButton.shown and not panel.nextLine.shown
-        and not _G.UnmakerCharDB.compact)
+        and not _G.UnmakerCharDB.compact and StatusLine().height == 36)
 end
 
 do
