@@ -682,6 +682,11 @@ end
 -- @param label the text of the button to click
 local function Click(label)
     local button = ButtonNamed(label)
+    -- The game's order: PreClick, then OnClick (the secure one on our linked tabs), then PostClick.
+    local before = button:GetScript("PreClick")
+    if before then
+        before(button, "LeftButton")
+    end
     button:GetScript("OnClick")(button, "LeftButton")
     local after = button:GetScript("PostClick")
     if after then
@@ -711,6 +716,14 @@ local function NewHouseFrame()
     -- Blizzard's own tab buttons: a click switches its window.
     house.BuyTab = { Click = function() house:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy) end }
     house.SellTab = { Click = function() house:SetDisplayMode(AuctionHouseFrameDisplayMode.ItemSell) end }
+    -- Blizzard's Auctions list asks the house for the player's auctions when it opens (counted in
+    -- world.blizzardOwnedQueries); a click on the tab already open asks nothing.
+    house.AuctionsTab = { Click = function()
+        if house.displayMode ~= AuctionHouseFrameDisplayMode.Auctions then
+            house:SetDisplayMode(AuctionHouseFrameDisplayMode.Auctions)
+            world.blizzardOwnedQueries = (world.blizzardOwnedQueries or 0) + 1
+        end
+    end }
     house.ItemSellFrame = { GetItem = function(self) return self.item end }
     house.CommoditiesSellFrame = { GetItem = function(self) return self.item end }
     function house:GetDisplayMode()
@@ -1891,18 +1904,38 @@ do
     Check("they act on mouse release", sellTab.attributes.useOnKeyDown == false)
     Check("they point at Blizzard's tabs",
         sellTab.attributes.clickbutton == AuctionHouseFrame.SellTab
-        and buyTab.attributes.clickbutton == AuctionHouseFrame.BuyTab)
+        and buyTab.attributes.clickbutton == AuctionHouseFrame.BuyTab
+        and TabNamed("Auctions").attributes.clickbutton == AuctionHouseFrame.AuctionsTab)
     Check("their OnClick is the secure one, not ours", sellTab.scripts.PostClick ~= nil)
 
     Click("Sell")
     Check("our Sell tab switches Blizzard's window",
         AuctionHouseFrame.displayMode == AuctionHouseFrameDisplayMode.ItemSell)
     Check("and opens our Sell tab", frame.selectedTab == 3 and frame.sellPanel.shown)
+    Click("Auctions")
+    Check("our Auctions tab switches Blizzard's window to its Auctions tab",
+        AuctionHouseFrame.displayMode == AuctionHouseFrameDisplayMode.Auctions and frame.selectedTab == 4)
     Click("Buy")
     Check("our Buy tab switches Blizzard's window back",
         AuctionHouseFrame.displayMode == AuctionHouseFrameDisplayMode.Buy and frame.selectedTab == 1)
     Check("addon code never called Blizzard's window", (world.addonHouseCalls or 0) == 0)
     Check("tab clicks send no query", #world.browseQueries == 0 and #world.itemQueries == 0)
+end
+
+do
+    -- A client without Blizzard's Auctions tab: Buy and Sell still link; our Auctions tab asks itself.
+    Setup()
+    Load()
+    _G.AuctionHouseFrame = NewHouseFrame()
+    AuctionHouseFrame.AuctionsTab = nil
+    world.throttleReady = true
+    OpenHouse()
+    Check("no Auctions tab of Blizzard's: Buy and Sell still linked, Auctions not",
+        TabNamed("Sell").attributes.clickbutton == AuctionHouseFrame.SellTab
+        and TabNamed("Auctions").attributes.clickbutton == nil)
+    Click("Auctions")
+    Check("no Auctions tab of Blizzard's: our click asks once itself", world.ownedQueries == 1
+        and (world.blizzardOwnedQueries or 0) == 0 and MainFrame().selectedTab == 4)
 end
 
 do
@@ -2006,7 +2039,8 @@ do
     BlizzardTab(AuctionHouseFrameDisplayMode.ItemSell)
     Check("Blizzard's Sell tab opens the Sell tab here", frame.selectedTab == 3 and frame.sellPanel.shown)
     BlizzardTab(AuctionHouseFrameDisplayMode.Auctions)
-    Check("Blizzard's Auctions tab leaves this window as it was", frame.selectedTab == 3)
+    Check("Blizzard's Auctions tab opens the Auctions tab here, asking nothing itself (Blizzard's list asks)",
+        frame.selectedTab == 4 and frame.auctionsPanel.shown and (world.ownedQueries or 0) == 0)
     BlizzardTab(AuctionHouseFrameDisplayMode.CommoditiesBuy)
     Check("Blizzard's Buy tab opens the Buy tab here", frame.selectedTab == 1 and frame.buyPanel.shown)
 
@@ -4349,13 +4383,17 @@ do
         order[index] = each.text
         order.ids = (order.ids or "") .. each.id
     end
-    Check("auctions: a plain tab right after Sell, Market right after Buy", tab ~= nil and frame.numTabs == 6
+    Check("auctions: a linked tab right after Sell, Market right after Buy", tab ~= nil and frame.numTabs == 6
         and table.concat(order, ",") == "Buy,Market,Sell,Auctions,History,Settings" and order.ids == "123456"
-        and not tab.template:find("SecureActionButtonTemplate", 1, true))
-    tab:GetScript("OnClick")(tab)
+        and tab.template:find("SecureActionButtonTemplate", 1, true) ~= nil)
+    Click("Auctions")
     local panel = frame.auctionsPanel
-    Check("auctions: opening the tab asks the house once, by time left", panel.shown and world.ownedQueries == 1
-        and world.ownedSorts[1].sortOrder == 5)
+    Check("auctions: the tab opens Blizzard's Auctions tab, whose list asks the house; HouseLedger adds no "
+        .. "second ask", panel.shown and AuctionHouseFrame.displayMode == AuctionHouseFrameDisplayMode.Auctions
+        and world.blizzardOwnedQueries == 1 and (world.ownedQueries or 0) == 0)
+    Click("Auctions")
+    Check("auctions: a click with Blizzard's Auctions tab already open asks once itself, by time left",
+        world.ownedQueries == 1 and world.ownedSorts[1].sortOrder == 5 and world.blizzardOwnedQueries == 1)
     Check("auctions: the dark box reaches down to the totals", frame.Inset.points[#frame.Inset.points][5] == 88)
     Fire("OWNED_AUCTIONS_UPDATED")
     local rows = {}
@@ -4413,11 +4451,12 @@ do
 
     Click("Buy")
     world.throttleReady = false
-    tab:GetScript("OnClick")(tab)
+    Click("Auctions")
+    Click("Auctions")
     Check("auctions: a busy house isn't asked; the saved list shows", world.ownedQueries == 1 and panel.shown)
     -- Only sold ones left: the totals say nothing is up, not "0 up for -".
     world.owned = { world.owned[3] }
-    tab:GetScript("OnClick")(tab)
+    Click("Auctions")
     Fire("OWNED_AUCTIONS_UPDATED")
     Pick(panel.whoDropdown, "Tester Vale")
     Check("auctions: with only sold ones, the totals say nothing is up", panel.totals.text
@@ -4430,7 +4469,7 @@ do
             status = 0, quantity = 1, timeLeftSeconds = 40000, buyoutAmount = 5000 },
         { auctionID = 3, itemKey = { itemID = 2589 }, status = 1, quantity = 5, buyoutAmount = 150 },
     }
-    tab:GetScript("OnClick")(tab)
+    Click("Auctions")
     Fire("OWNED_AUCTIONS_UPDATED")
     -- A list still arriving doesn't replace the saved one.
     world.ownedPartial, world.owned = true, {}
@@ -4440,8 +4479,11 @@ do
 
     -- Shown again without a click on it (the house reopening): redrawn, not asked.
     world.throttleReady = true
-    tab:GetScript("OnClick")(tab)
-    local asked = world.ownedQueries
+    Click("Auctions")
+    local function Asks()
+        return (world.ownedQueries or 0) + (world.blizzardOwnedQueries or 0)
+    end
+    local asked = Asks()
     CloseHouse()
     world.now = world.now + 600
     OpenHouse()
@@ -4451,10 +4493,10 @@ do
             first = first or row
         end
     end
-    Check("auctions: the house reopening redraws the time left, asking nothing", world.ownedQueries == asked
+    Check("auctions: the house reopening redraws the time left, asking nothing", Asks() == asked
         and first ~= nil and first.cells.left.text == "50m")
-    tab:GetScript("OnClick")(tab)
-    Check("auctions: each click on the tab asks once", world.ownedQueries == asked + 1)
+    Click("Auctions")
+    Check("auctions: each click on the tab asks once", Asks() == asked + 1)
 
     CloseHouse()
     world.owned = {}
@@ -4480,7 +4522,7 @@ do
         bidAmount = 50 }
     OpenHouse()
     local tab = TabNamed("Auctions")
-    tab:GetScript("OnClick")(tab)
+    Click("Auctions")
     Fire("OWNED_AUCTIONS_UPDATED")
     local panel = MainFrame().auctionsPanel
     Check("auctions: minutes and under a minute", panel.rows[1].cells.left.text == "under 1m"
@@ -4502,7 +4544,7 @@ do
     Check("auctions: a long list has a scroll bar", panel.scrollBar.shown)
     panel:GetScript("OnMouseWheel")(panel, -1)
     Check("auctions: the wheel moves the list, sending nothing", panel.rows[1].cells.left.text ~= "under 1m"
-        and world.ownedQueries == 1)
+        and (world.ownedQueries or 0) + (world.blizzardOwnedQueries or 0) == 1)
     world.now = world.now + 100
     panel:GetScript("OnMouseWheel")(panel, -10)
     local ended

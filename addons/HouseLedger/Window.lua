@@ -22,7 +22,21 @@ local houseHooked = false
 -- Our tabs are secure click buttons pointed at Blizzard's tabs, set once.
 local tabsLinked = false
 
---- Shows the Buy, Sell or Market tab.
+-- Our Auctions tab presses Blizzard's (set by LinkTabs), and whether Blizzard's window showed its
+-- Auctions tab just before a click on ours (read in PreClick).
+local auctionsLinked, blizzardOnAuctions = false, false
+
+--- Whether Blizzard's window shows its Auctions tab now. Reads only.
+-- @return true when it does
+local function BlizzardShowsAuctions()
+    local house, modes = AuctionHouseFrame, AuctionHouseFrameDisplayMode
+    if house == nil or modes == nil or type(house.GetDisplayMode) ~= "function" then
+        return false
+    end
+    return house:GetDisplayMode() == modes.Auctions
+end
+
+--- Shows one of the six tabs (Buy, Market, Sell, Auctions, History or Settings).
 -- @param id BUY_TAB, SELL_TAB or MARKET_TAB
 local function SelectTab(id)
     if id ~= state.currentTab then
@@ -75,7 +89,7 @@ end
 -- Once linked (LinkTabs), a click makes the game itself press
 -- Blizzard's matching tab; addon code never calls Blizzard's window.
 -- Its OnClick stays the secure one; our panel switch runs after it.
--- @param id BUY_TAB or SELL_TAB
+-- @param id BUY_TAB, SELL_TAB or AUCTIONS_TAB
 -- @param label the tab's text
 -- @return the tab button
 local function BuildTab(id, label)
@@ -93,12 +107,25 @@ local function BuildTab(id, label)
 end
 
 --- Makes the Buy, Sell, Market, History, Settings and Auctions tabs and shows the Buy tab.
--- Market, History, Settings and Auctions are plain tabs: not linked to Blizzard's window, they press
--- nothing there.
+-- Buy, Sell and Auctions are linked to Blizzard's matching tabs; Market, History and Settings are
+-- plain tabs that press nothing there.
 local function BuildTabs()
     local buyTab = BuildTab(C.BUY_TAB, "Buy")
     buyTab:SetPoint("TOPLEFT", ui.frame, "BOTTOMLEFT", 12, 2)
     local sellTab = BuildTab(SELL_TAB, "Sell")
+    local auctionsTab = BuildTab(AUCTIONS_TAB, "Auctions")
+    -- One click, one ask. Linked, the click opens Blizzard's Auctions tab, whose list asks the house
+    -- itself as it opens; HouseLedger asks only when that list was already open (it asks nothing
+    -- then) or the tab isn't linked.
+    auctionsTab:SetScript("PreClick", function()
+        blizzardOnAuctions = BlizzardShowsAuctions()
+    end)
+    auctionsTab:SetScript("PostClick", function()
+        SelectTab(AUCTIONS_TAB)
+        if not auctionsLinked or blizzardOnAuctions then
+            Auctions.Ask()
+        end
+    end)
     --- One of our own tabs: plain, not linked to Blizzard's window.
     -- @param id the tab's id
     -- @param label the tab's text
@@ -115,13 +142,6 @@ local function BuildTabs()
     local marketTab = PlainTab(C.MARKET_TAB, "Market")
     local historyTab = PlainTab(HISTORY_TAB, "History")
     local settingsTab = PlainTab(SETTINGS_TAB, "Settings")
-    local auctionsTab = PlainTab(AUCTIONS_TAB, "Auctions")
-    -- Only this click asks the house for the player's auctions; showing the tab any other way
-    -- (after combat, the house reopening) just redraws it.
-    auctionsTab:SetScript("OnClick", function()
-        SelectTab(AUCTIONS_TAB)
-        Auctions.Ask()
-    end)
     -- In id order: PanelTemplates marks the tab whose place in this list is the selected id.
     ui.frame.Tabs = { buyTab, marketTab, sellTab, auctionsTab, historyTab, settingsTab }
     if type(PanelTemplates_TabResize) == "function" then
@@ -399,6 +419,9 @@ local function FollowDisplayMode(_, asked)
     end
     if mode == modes.ItemSell or mode == modes.CommoditiesSell or mode == modes.WoWTokenSell then
         SelectTab(SELL_TAB)
+    elseif mode == modes.Auctions then
+        -- Blizzard's list asks the house for the player's auctions; its answer fills this tab.
+        SelectTab(AUCTIONS_TAB)
     elseif mode == modes.Buy or mode == modes.ItemBuy or mode == modes.CommoditiesBuy
         or mode == modes.WoWTokenBuy then
         SelectTab(C.BUY_TAB)
@@ -477,7 +500,7 @@ local function HookHouse()
     houseHooked = true
 end
 
---- Points our tabs' secure click at Blizzard's Buy and Sell tabs.
+--- Points our tabs' secure click at Blizzard's Buy, Sell and Auctions tabs.
 -- Only an attribute on our own buttons is set; the game's secure code does
 -- the pressing. Waits out combat, and skips a client without the tabs.
 local function LinkTabs()
@@ -491,6 +514,12 @@ local function LinkTabs()
     end
     ui.frame.Tabs[C.BUY_TAB]:SetAttribute("clickbutton", blizzardBuy)
     ui.frame.Tabs[SELL_TAB]:SetAttribute("clickbutton", blizzardSell)
+    -- A client without Blizzard's Auctions tab keeps ours unlinked; its click then asks itself.
+    local blizzardAuctions = AuctionHouseFrame.AuctionsTab
+    if type(blizzardAuctions) == "table" then
+        ui.frame.Tabs[AUCTIONS_TAB]:SetAttribute("clickbutton", blizzardAuctions)
+        auctionsLinked = true
+    end
     tabsLinked = true
 end
 
