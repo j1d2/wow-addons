@@ -1130,6 +1130,19 @@ do
     lines = {}
     world.tooltipHooks[1].fn(tooltip, { id = 4306 })
     Check("and after it closes", lines[1] == "HouseLedger  <money 50>")
+    -- A vendor paying more than 50 less the 5% cut (48): the price line says so, Shift says by how much.
+    world.itemInfo = { [4306] = { name = "Item 4306", quality = 1, level = 5, sell = 49 } }
+    lines = {}
+    world.tooltipHooks[1].fn(tooltip, { id = 4306 })
+    Check("vendor: the tooltip marks an item a vendor pays more for", #lines == 1
+        and lines[1] == "HouseLedger  <money 50>  " .. HouseLedgerPrice.VENDOR_MARK)
+    world.shiftDown = true
+    lines = {}
+    world.tooltipHooks[1].fn(tooltip, { id = 4306 })
+    world.shiftDown = false
+    Check("vendor: with Shift, both amounts", lines[#lines] == "Vendor pays more = <money 49> (here <money 48> after "
+        .. "the cut)")
+    world.itemInfo = nil
     HouseLedgerDB.houses["Alliance|TestRealm"] = nil
     lines = {}
     world.tooltipHooks[1].fn(tooltip, { id = 4306 })
