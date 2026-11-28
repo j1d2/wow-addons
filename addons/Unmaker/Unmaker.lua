@@ -43,11 +43,16 @@ layout.GIVES_SHOWN, layout.GIVES_SLOT, layout.GIVES_ICON = 3, 40, 14
 layout.VENDOR_RIGHT, layout.GIVES_RIGHT, layout.LEVEL_RIGHT, layout.NAME_RIGHT = -4, -68, -192, -230
 -- The vendor column's width: room for two coins (VendorText leaves out the copper from 1 gold).
 layout.VENDOR_WIDTH = 60
--- The bottom row: the two cast buttons, and between them the key button and the action bar
--- button for Disenchant next.
-layout.CAST_WIDTH, layout.KEY_WIDTH, layout.BAR_SIZE = 150, 90, 24
--- The compact view: the next item, the count and status lines, and the bottom row.
-layout.COMPACT_WIDTH, layout.COMPACT_HEIGHT = 320, 180
+-- The bottom row: the two cast buttons, sized and placed like Blizzard's MagicButtonTemplate
+-- (22 high, 4 up), so they sit in ButtonFrameTemplate's 26-pixel button bar under the dark inset.
+layout.CAST_WIDTH, layout.CAST_HEIGHT, layout.CAST_BOTTOM = 150, 22, 4
+-- Settings: the gap between checkboxes, and Disenchant next's key button and action bar icon.
+layout.SETTING_GAP = 28
+layout.KEY_WIDTH, layout.BAR_SIZE = 90, 24
+-- The title bar's condense button: the close button's size, 1 left of it (as on the World Map).
+layout.TOGGLE_SIZE = 24
+-- The compact view: the next item, the count line, one status line, and the bottom row.
+layout.COMPACT_WIDTH, layout.COMPACT_HEIGHT, layout.COMPACT_STATUS_HEIGHT = 320, 150, 14
 local SORT_FIRST_ASCENDING = { name = true, ilvl = false, vendor = false }
 -- History headings that sort A to Z (the rest sort highest or newest first).
 local HISTORY_ASCENDING = { name = true, who = true }
@@ -121,8 +126,9 @@ local scroll = { bars = {} }
 -- The game's question-mark icon, for a kept item it hasn't loaded yet.
 local UNKNOWN_ICON = 134400
 local selectedButton, nextButton
--- The key and action bar buttons for Disenchant next, the compact view and its toggle, and the
--- key being listened for: { keyButton, barButton, nextLine, toggle, listening, pendingChord }.
+-- The key and action bar buttons for Disenchant next (on Settings, with their own message line),
+-- the compact view and its toggle, and the key being listened for:
+-- { keyButton, barButton, statusText, nextLine, toggle, listening, pendingChord }.
 local quick = {}
 local rowFrames = {}
 local settingBoxes = {}
@@ -811,7 +817,7 @@ end
 -- @return the button
 local function BuildCastButton(name, label, pick)
     local button = CreateFrame("Button", name, itemsPanel, "UIPanelButtonTemplate,SecureActionButtonTemplate")
-    button:SetSize(layout.CAST_WIDTH, 24)
+    button:SetSize(layout.CAST_WIDTH, layout.CAST_HEIGHT)
     button:SetText(label)
     button:RegisterForClicks("LeftButtonUp") -- only a left click casts; a key binding sends one too
     button:SetAttribute("useOnKeyDown", false)
@@ -1151,7 +1157,7 @@ local function BuildSettings()
     for index, setting in ipairs(R.SETTINGS) do
         local box = CreateFrame("CheckButton", nil, settingsPanel, "UICheckButtonTemplate")
         box:SetSize(24, 24)
-        box:SetPoint("TOPLEFT", settingsPanel, "TOPLEFT", 0, -(index - 1) * 30)
+        box:SetPoint("TOPLEFT", settingsPanel, "TOPLEFT", 0, -(index - 1) * layout.SETTING_GAP)
         box.label = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         box.label:SetPoint("LEFT", box, "RIGHT", 4, 0)
         box.label:SetText(setting.label)
@@ -1168,7 +1174,7 @@ local function BuildSettings()
     end
 
     local historyLabel = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    historyLabel:SetPoint("TOPLEFT", settingsPanel, "TOPLEFT", 4, -#R.SETTINGS * 30 - 12)
+    historyLabel:SetPoint("TOPLEFT", settingsPanel, "TOPLEFT", 4, -#R.SETTINGS * layout.SETTING_GAP - 12)
     historyLabel:SetText("Keep history for")
     local history = CreateFrame("DropdownButton", nil, settingsPanel, "WowStyle1DropdownTemplate")
     history:SetWidth(160)
@@ -1190,6 +1196,7 @@ local function BuildSettings()
     historyHint:SetText("The Stats totals always count every disenchant. A longer history uses more memory"
         .. " (10,000 takes about 9 MB); a shorter one drops the oldest right away.")
     settingsPanel.historyDropdown, settingsPanel.historyHint = history, historyHint
+    quick.BuildBindButtons(historyHint)
     settingsPanel:Hide()
 end
 
@@ -1284,10 +1291,10 @@ function quick.UseKey(chord)
     quick.StopListening()
     if B.SetKey(chord) then
         quick.RefreshKey()
-        Status(string.format("%s now disenchants the next checked item. Right-click the key button to clear it.",
+        quick.Say(string.format("%s now disenchants the next checked item. Right-click the key button to clear it.",
             chord))
     else
-        Status(string.format("The game didn't take %s. The old key stays.", chord))
+        quick.Say(string.format("The game didn't take %s. The old key stays.", chord))
     end
 end
 
@@ -1298,7 +1305,7 @@ end
 function quick.OnKey(key)
     if key == "ESCAPE" then
         quick.StopListening()
-        Status("No key changed.")
+        quick.Say("No key changed.")
         return
     end
     local chord = B.Chord(key, IsAltKeyDown(), IsControlKeyDown(), IsShiftKeyDown())
@@ -1311,7 +1318,7 @@ function quick.OnKey(key)
         quick.keyButton:EnableKeyboard(false)
         quick.pendingChord = chord
         quick.keyButton:SetText("Use " .. chord .. "?")
-        Status(string.format("%s already does %s. Click \"Use %s?\" to use it for Unmaker instead, or "
+        quick.Say(string.format("%s already does %s. Click \"Use %s?\" to use it for Unmaker instead, or "
             .. "right-click it to keep it.", chord, other, chord))
         return
     end
@@ -1323,14 +1330,14 @@ end
 -- @param mouseButton which mouse button clicked
 function quick.OnKeyClick(mouseButton)
     if InCombat() then
-        Status("In combat. Set the key when the fight ends.")
+        quick.Say("In combat. Set the key when the fight ends.")
         return
     end
     local pending = quick.pendingChord
     if pending then
         if mouseButton == "RightButton" then
             quick.StopListening()
-            Status("No key changed.")
+            quick.Say("No key changed.")
         else
             quick.UseKey(pending)
         end
@@ -1340,7 +1347,7 @@ function quick.OnKeyClick(mouseButton)
         quick.StopListening()
         B.ClearKey()
         quick.RefreshKey()
-        Status("Disenchant next has no key now.")
+        quick.Say("Disenchant next has no key now.")
         return
     end
     quick.listening, quick.pendingChord = true, nil
@@ -1348,20 +1355,56 @@ function quick.OnKeyClick(mouseButton)
     -- While listening, the key goes to this button, not to the game.
     quick.keyButton:EnableKeyboard(true)
     quick.keyButton:SetPropagateKeyboardInput(false)
-    Status("Press the key (with Shift, Ctrl or Alt if you like) for Disenchant next. Escape cancels.")
+    quick.Say("Press the key (with Shift, Ctrl or Alt if you like) for Disenchant next. Escape cancels.")
 end
 
 --- Puts the Disenchant next macro on the cursor, to drop on an action bar.
 function quick.PickupBar()
     local ok, why = B.PickupMacro()
-    Status(ok and "Drop it on an action bar slot: one press disenchants the next checked item." or why)
+    quick.Say(ok and "Drop it on an action bar slot: one press disenchants the next checked item." or why)
 end
 
---- Builds the key button and the action bar button, left of Disenchant next.
-function quick.BuildBindButtons()
-    local bar = CreateFrame("Button", nil, itemsPanel)
+--- A message about Disenchant next's key or action bar icon, on its own line on Settings.
+-- @param text the message
+function quick.Say(text)
+    if quick.statusText then
+        quick.statusText:SetText(text)
+    end
+end
+
+--- Builds Settings' Disenchant next row under the history hint: a label, the key button, the
+-- action bar icon and a message line. They live on Settings, not the Items tab, so the bottom row
+-- stays two buttons; once set they rarely change.
+-- @param above the line the row goes under
+function quick.BuildBindButtons(above)
+    local label = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -16)
+    label:SetText("Disenchant next")
+
+    local key = CreateFrame("Button", nil, settingsPanel, "UIPanelButtonTemplate")
+    key:SetSize(layout.KEY_WIDTH, layout.CAST_HEIGHT)
+    key:SetPoint("LEFT", label, "RIGHT", 10, 0)
+    key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    key:SetScript("OnClick", function(_, mouseButton)
+        quick.OnKeyClick(mouseButton)
+    end)
+    key:SetScript("OnKeyDown", function(_, pressed)
+        quick.OnKey(pressed)
+    end)
+    key:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Disenchant next's key")
+        GameTooltip:AddLine("Click, then press a key. Right-click clears it.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    key:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    settingsPanel.keyButton, quick.keyButton = key, key
+
+    local bar = CreateFrame("Button", nil, settingsPanel)
     bar:SetSize(layout.BAR_SIZE, layout.BAR_SIZE)
-    bar:SetPoint("RIGHT", nextButton, "LEFT", -6, 0)
+    bar:SetPoint("LEFT", key, "RIGHT", 8, 0)
     bar.icon = bar:CreateTexture(nil, "ARTWORK")
     bar.icon:SetAllPoints()
     bar.icon:SetTexture(PORTRAIT_ICON)
@@ -1378,19 +1421,18 @@ function quick.BuildBindButtons()
     bar:SetScript("OnLeave", function()
         GameTooltip:Hide()
     end)
-    itemsPanel.barButton, quick.barButton = bar, bar
+    settingsPanel.barButton, quick.barButton = bar, bar
 
-    local key = CreateFrame("Button", nil, itemsPanel, "UIPanelButtonTemplate")
-    key:SetSize(layout.KEY_WIDTH, 24)
-    key:SetPoint("RIGHT", bar, "LEFT", -4, 0)
-    key:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    key:SetScript("OnClick", function(_, mouseButton)
-        quick.OnKeyClick(mouseButton)
-    end)
-    key:SetScript("OnKeyDown", function(_, pressed)
-        quick.OnKey(pressed)
-    end)
-    itemsPanel.keyButton, quick.keyButton = key, key
+    local barLabel = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    barLabel:SetPoint("LEFT", bar, "RIGHT", 6, 0)
+    barLabel:SetText("Drag to an action bar")
+
+    local status = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    status:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -12)
+    status:SetPoint("RIGHT", settingsPanel, "RIGHT", 0, 0)
+    status:SetJustifyH("LEFT")
+    status:SetJustifyV("TOP")
+    settingsPanel.keyStatus, quick.statusText = status, status
     quick.RefreshKey()
 end
 
@@ -1421,12 +1463,10 @@ function quick.BuildCompact()
     line:Hide()
     itemsPanel.nextLine, quick.nextLine = line, line
 
+    -- Blizzard's template has no size of its own; the World Map gives it the close button's place.
     local toggle = CreateFrame("Frame", nil, frame, "MaximizeMinimizeButtonFrameTemplate")
-    if frame.CloseButton then
-        toggle:SetPoint("RIGHT", frame.CloseButton, "LEFT", 10, 0)
-    else
-        toggle:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -24, 0)
-    end
+    toggle:SetSize(layout.TOGGLE_SIZE, layout.TOGGLE_SIZE)
+    toggle:SetPoint("RIGHT", frame.CloseButton, "LEFT", -1, 0)
     toggle:SetOnMinimizedCallback(function()
         quick.SetCompact(true)
     end)
@@ -1477,6 +1517,8 @@ function quick.SetCompact(on)
         countText:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -(layout.LIST_START + layout.LIST_HEIGHT + 8))
     end
     countText:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+    -- One line in the compact view (a longer message ends in "..."), so it clears the button bar.
+    statusText:SetHeight(on and layout.COMPACT_STATUS_HEIGHT or layout.TEXT_HEIGHT - 20)
     Render()
 end
 
@@ -1672,12 +1714,11 @@ local function BuildFrame()
     selectedButton = BuildCastButton("UnmakerSelectedButton", "Disenchant selected", function()
         return selected
     end)
-    selectedButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 8)
+    selectedButton:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, layout.CAST_BOTTOM)
     nextButton = BuildCastButton("UnmakerNextButton", "Disenchant next", function()
         return R.NextRow(rows)
     end)
-    nextButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 8)
-    quick.BuildBindButtons()
+    nextButton:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, layout.CAST_BOTTOM)
     quick.BuildCompact()
 
     unmadeText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")

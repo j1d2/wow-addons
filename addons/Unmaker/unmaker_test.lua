@@ -86,6 +86,11 @@ local function NewFrame(kind, name, parent, template)
         _G[name] = f
     end
     world.frames[#world.frames + 1] = f
+    -- Like Blizzard's ButtonFrameTemplate: a 24 by 24 close button in the top-right corner.
+    if template == "ButtonFrameTemplate" then
+        f.CloseButton = NewFrame("Button", nil, f, "UIPanelCloseButtonDefaultAnchors")
+        f.CloseButton:SetSize(24, 24)
+    end
     return f
 end
 
@@ -455,6 +460,20 @@ local function ShownRows()
         end
     end
     return shown
+end
+
+--- The Items tab's status line (its second font string, after the count).
+-- @return the font string
+local function StatusLine()
+    local seen = 0
+    for _, f in ipairs(world.frames) do
+        if f.kind == "FontString" and f.parent == _G.UnmakerNextButton.parent then
+            seen = seen + 1
+            if seen == 2 then
+                return f
+            end
+        end
+    end
 end
 
 --- The full text of the window's count and status lines.
@@ -1569,16 +1588,31 @@ do
     Check("Got: a material without a link still says its name", world.tooltipLines[1] == "Lesser Magic Essence")
 end
 
--- A key for Disenchant next, set from the Items tab.
+--- The Settings tab's panel (the parent of its first checkbox).
+-- @return the panel
+local function SettingsPanel()
+    for _, f in ipairs(world.frames) do
+        if f.kind == "CheckButton" and f.key then
+            return f.parent
+        end
+    end
+end
+
+-- A key for Disenchant next, set from the Settings tab (not the Items tab, which stays two buttons).
 do
     Start({ bags = StandardBags(), bindings = { ["1"] = "ACTIONBUTTON1" } })
     _G.SlashCmdList.UNMAKER("")
-    local panel = _G.UnmakerNextButton.parent
-    local key = panel.keyButton
+    local settings = SettingsPanel()
+    local key = settings.keyButton
     local action = "CLICK UnmakerNextButton:LeftButton"
-    Check("key: the Items tab has a key button, showing none set", key ~= nil and key.text == "Set key")
+    Check("key: Settings has a key button, showing none set", key ~= nil and key.text == "Set key")
+    Check("key: the Items tab has no key or bar button", _G.UnmakerNextButton.parent.keyButton == nil
+        and _G.UnmakerNextButton.parent.barButton == nil)
+    local function Said()
+        return settings.keyStatus.text or ""
+    end
     key:GetScript("OnClick")(key, "LeftButton")
-    local _, status = Lines()
+    local status = Said()
     Check("key: a click listens for the next key, and says how", key.text == "Press a key" and key.keyboard == true
         and key.propagate == false and status:find("Escape", 1, true) ~= nil)
     world.mods.shift = true
@@ -1592,7 +1626,7 @@ do
 
     key:GetScript("OnClick")(key, "LeftButton")
     key:GetScript("OnKeyDown")(key, "1")
-    _, status = Lines()
+    status = Said()
     Check("key: a key with another use isn't taken; the button asks, and the keyboard goes back to the game",
         world.bindings["1"] == "ACTIONBUTTON1" and status:find("Action Button 1", 1, true) ~= nil
         and key.text == "Use 1?" and key.keyboard == false)
@@ -1638,14 +1672,14 @@ end
 do
     Start({ bags = StandardBags() })
     _G.SlashCmdList.UNMAKER("")
-    local bar = _G.UnmakerNextButton.parent.barButton
-    Check("bar: the Items tab has a button to drag to an action bar", bar ~= nil and bar.drag == "LeftButton")
+    local bar = SettingsPanel().barButton
+    Check("bar: Settings has a button to drag to an action bar", bar ~= nil and bar.drag == "LeftButton")
     bar:GetScript("OnDragStart")(bar)
     Check("bar: dragging it puts a /click macro on the cursor", #world.macros == 1
         and world.macros[1].body == "/click UnmakerNextButton" and world.macros[1].icon == 136244 and world.picked == 1)
     world.picked = nil
     bar:GetScript("OnClick")(bar)
-    local _, status = Lines()
+    local status = SettingsPanel().keyStatus.text
     Check("bar: a click does the same, reusing the macro, and says where to drop it", #world.macros == 1
         and world.picked == 1 and status:find("action bar", 1, true) ~= nil)
 end
@@ -1660,12 +1694,18 @@ do
     local toggle = window.compactToggle
     Check("compact: the title bar has Blizzard's condense button", toggle ~= nil
         and toggle.template == "MaximizeMinimizeButtonFrameTemplate")
+    Check("compact: its button is the close button's size, just left of it, as on the World Map",
+        toggle.width == 24 and toggle.height == 24 and toggle.point[1] == "RIGHT"
+        and toggle.point[2] == window.CloseButton and toggle.point[3] == "LEFT" and toggle.point[4] == -1)
+    Check("the cast buttons fit Blizzard's 26-pixel button bar: 22 high, 4 up",
+        _G.UnmakerNextButton.height == 22 and _G.UnmakerNextButton.point[5] == 4
+        and _G.UnmakerSelectedButton.height == 22 and _G.UnmakerSelectedButton.point[5] == 4)
     toggle:Minimize()
-    Check("compact: smaller window", window.width == 320 and window.height == 180)
+    Check("compact: smaller window, with one status line", window.width == 320 and window.height == 150
+        and StatusLine().height == 14)
     Check("compact: no list, filters, tabs or Disenchant selected", #ShownRows() == 0 and not panel.filterRow.shown
         and not panel.header.shown and not _G.UnmakerFrameTab1.shown and not _G.UnmakerSelectedButton.shown)
-    Check("compact: Disenchant next, the key and the bar button stay", _G.UnmakerNextButton.shown
-        and panel.keyButton.shown and panel.barButton.shown)
+    Check("compact: Disenchant next stays", _G.UnmakerNextButton.shown)
     Check("compact: the next item shows", panel.nextLine.shown and panel.nextLine.itemText.text:find("[Blue Ring]", 1, true))
     Check("compact: the top-left corner stays put", window.point[1] == "TOPLEFT" and window.point[4] == 100
         and window.point[5] == 700 and _G.UnmakerCharDB.compact == true)
@@ -1682,7 +1722,7 @@ do
     Fire("PLAYER_REGEN_ENABLED")
     Check("compact: the full view comes back when the fight ends", window.width == 480 and #ShownRows() > 0 and panel.filterRow.shown
         and _G.UnmakerFrameTab1.shown and _G.UnmakerSelectedButton.shown and not panel.nextLine.shown
-        and not _G.UnmakerCharDB.compact)
+        and not _G.UnmakerCharDB.compact and StatusLine().height == 36)
 end
 
 do
