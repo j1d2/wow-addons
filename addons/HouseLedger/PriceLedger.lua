@@ -2325,6 +2325,46 @@ PriceLedger.MAIL_SAME_EXPIRY = 300
 -- A mail seen once is remembered this long past its expiry, so it is never counted twice.
 PriceLedger.MAIL_SEEN_GRACE = 86400
 
+--- Splits a stack's size off a name from a mail subject: "Small Spider Leg (59)" -> the name
+-- and 59. The game adds the size for a stack; a single item has none.
+-- @param name the name as the subject gave it
+-- @return the name, and the count or nil
+local function SplitStackSize(name)
+    local base, size = name:match("^(.-) %((%d+)%)$")
+    if base and base ~= "" then
+        return base, tonumber(size)
+    end
+    return name, nil
+end
+
+--- Mends returned stacks saved before SubjectItem split off the size: the name kept " (59)" and the
+-- count was the mail's first attachment, read again (a new count, so a new row) as attachments were
+-- taken. The size becomes the count, and rows of one mail (same who, kind, name and time, the time
+-- coming from the mail's expiry) become one. Only expired and cancelled rows come from a subject.
+-- @param entries the history's entries
+-- @return the entries, mended
+local function MendReturnedStacks(entries)
+    local kept, mailRows = {}, {}
+    for _, entry in ipairs(entries) do
+        local returned = entry.kind == "expired" or entry.kind == "cancelled"
+        local name, size = entry.name, nil
+        if returned then
+            name, size = SplitStackSize(entry.name)
+        end
+        if size == nil then
+            kept[#kept + 1] = entry
+        else
+            local key = table.concat({ tostring(entry.who), entry.kind, name, entry.time }, "\0")
+            if not mailRows[key] then
+                mailRows[key] = true
+                entry.name, entry.count = name, size
+                kept[#kept + 1] = entry
+            end
+        end
+    end
+    return kept
+end
+
 --- A saved history made safe: { entries = { ... }, seen = { ... } } with only well-formed
 -- entries, oldest first, at most LEDGER_KEPT.
 -- @param ledger the saved value, or anything
@@ -2340,6 +2380,7 @@ function PriceLedger.CleanLedger(ledger)
             entries[#entries + 1] = entry
         end
     end
+    entries = MendReturnedStacks(entries)
     while #entries > PriceLedger.LEDGER_KEPT do
         table.remove(entries, 1)
     end
@@ -2576,17 +2617,23 @@ function PriceLedger.RecordMail(ledger, mails, now, who, realm)
     return added
 end
 
---- The item name in an auction mail's subject, from the game's subject format ("Auction
--- expired: %s"), or nil when the subject isn't one of those or the format is unknown.
+--- The item in an auction mail's subject, from the game's subject format ("Auction expired: %s"),
+-- or nil when the subject isn't one of those or the format is unknown. A returned stack's subject
+-- ends in its size ("Small Spider Leg (59)"): that is the whole auction's count, where the mail's
+-- first attachment holds only one stack of it.
 -- @param format the game's format string, or nil
 -- @param subject the mail's subject
--- @return the item name, or nil
+-- @return the item name (or nil), and the stack's size (nil for a single item)
 function PriceLedger.SubjectItem(format, subject)
     if type(format) ~= "string" or type(subject) ~= "string" or not format:find("%s", 1, true) then
         return nil
     end
     local pattern = "^" .. format:gsub("([%^%$%(%)%.%[%]%*%+%-%?%%])", "%%%1"):gsub("%%%%s", "(.+)") .. "$"
-    return subject:match(pattern)
+    local name = subject:match(pattern)
+    if name == nil then
+        return nil
+    end
+    return SplitStackSize(name)
 end
 
 --- What a sale brought in: the buyer's money less the house's cut (the deposit only comes back).

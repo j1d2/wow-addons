@@ -4034,6 +4034,30 @@ do
         and entries[3].kind == "sold" and entries[3].count == 40 and entries[3].cut == 50)
     Fire("MAIL_INBOX_UPDATE")
     Check("history: looking at the mailbox again adds nothing", #entries == 3)
+    -- In game a returned stack of 59 came back as several stacks; its subject gave the size, and
+    -- taking some of them changed the first attachment's count between reads.
+    world.mail[#world.mail + 1] = { header = Header("Auction expired: Small Spider Leg (59)", 30, 20,
+        "|Hitem:1476|h[Small Spider Leg]|h") }
+    Fire("MAIL_INBOX_UPDATE")
+    world.mail[#world.mail].header = Header("Auction expired: Small Spider Leg (59)", 30, 1,
+        "|Hitem:1476|h[Small Spider Leg]|h")
+    Fire("MAIL_INBOX_UPDATE")
+    local spider = 0
+    for _, entry in ipairs(entries) do
+        if entry.itemID == 1476 then
+            spider = spider + 1
+            Check("history: a returned stack has the plain name and the whole count",
+                entry.name == "Small Spider Leg" and entry.count == 59)
+        end
+    end
+    Check("history: one row for that mail, however many of its stacks were taken", spider == 1)
+    table.remove(world.mail)
+    for index = #entries, 1, -1 do
+        if entries[index].itemID == 1476 then
+            table.remove(entries, index)
+        end
+    end
+    tab:GetScript("OnClick")(tab)
     Check("history: the other player's name is never saved", not SavedAnywhere(HouseLedgerDB, "Some Buyer")
         and not SavedAnywhere(HouseLedgerDB, "A Seller"))
     rows = Rows()

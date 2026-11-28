@@ -100,10 +100,12 @@ local function ReadMail(index, now)
     end
     -- Auctions that came back have no invoice; only the game's own subject says which.
     for kind, format in pairs({ expired = AUCTION_EXPIRED_MAIL_SUBJECT, cancelled = AUCTION_REMOVED_MAIL_SUBJECT }) do
-        local name = Price.SubjectItem(format, subject)
+        -- A stack's subject gives its whole size; the first attachment is only one stack of it, and
+        -- changes as the attachments are taken.
+        local name, size = Price.SubjectItem(format, subject)
         if name then
-            return { kind = kind, name = name, itemID = LinkItemID(firstLink), count = firstQuantity or 1, bid = 0,
-                expires = expires }
+            return { kind = kind, name = name, itemID = LinkItemID(firstLink), count = size or firstQuantity or 1,
+                bid = 0, expires = expires }
         end
     end
     return nil

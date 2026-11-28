@@ -755,6 +755,25 @@ do
     Check("subject: another subject, or no format: nil", P.SubjectItem("Auction expired: %s", "Auction won: Rod") == nil
         and P.SubjectItem(nil, "Auction expired: Rod") == nil and P.SubjectItem("no slot", "no slot") == nil)
     Check("subject: special characters in the format are plain", P.SubjectItem("(%s) 100%.", "(Rod) 100%.") == "Rod")
+    -- In game a returned stack's subject ends in its size: "Auction expired: Small Spider Leg (59)".
+    local stackName, stackCount = P.SubjectItem("Auction expired: %s", "Auction expired: Small Spider Leg (59)")
+    Check("subject: a stack's size comes off the name and is its count", stackName == "Small Spider Leg"
+        and stackCount == 59)
+    Check("subject: a single item has no count", select(2, P.SubjectItem("Auction expired: %s",
+        "Auction expired: Silver Rod")) == nil)
+
+    -- Saved before that: the name kept " (59)", and each read of the mail (as its attachments were
+    -- taken) counted its first attachment, so one mail made two rows with the same time.
+    local stacked = P.CleanLedger({ entries = {
+        { time = 7 * DAY, who = "M", kind = "expired", name = "Small Spider Leg (59)", count = 20, bid = 0, source = "mail" },
+        { time = 7 * DAY, who = "M", kind = "expired", name = "Small Spider Leg (59)", count = 1, bid = 0, source = "mail" },
+        { time = 8 * DAY, who = "M", kind = "cancelled", name = "Rod (2)", count = 1, bid = 0, source = "mail" },
+        { time = 8 * DAY, who = "M", kind = "sold", name = "Odd (3)", count = 1, bid = 5, source = "mail" } } })
+    Check("history: a returned stack saved with its size in the name is mended, one row per mail",
+        #stacked.entries == 3 and stacked.entries[1].name == "Small Spider Leg" and stacked.entries[1].count == 59
+        and stacked.entries[2].name == "Rod" and stacked.entries[2].count == 2)
+    Check("history: a sale's name (from its invoice, never a subject) is left as it is",
+        stacked.entries[3].name == "Odd (3)" and stacked.entries[3].count == 1)
 
     local entries = {
         { time = 1, kind = "bought", name = "Rod", count = 2, bid = 1000 },
