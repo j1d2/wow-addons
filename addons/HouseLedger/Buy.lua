@@ -493,8 +493,13 @@ end
 
 --- Reads the new browse results, scrolls to the top and draws them.
 function Buy.ShowResults()
-    state.results = C_AuctionHouse.GetBrowseResults() or {}
-    Favorites.Learn(state.results)
+    local results = C_AuctionHouse.GetBrowseResults() or {}
+    Favorites.Learn(results)
+    -- Blizzard's own favorites search on opening its window fills its list, not this one.
+    if Favorites.IsOpeningSearch() then
+        return
+    end
+    state.results = results
     Buy.FilterResults()
     scrollOffset = 0
     if state.currentTab == C.MARKET_TAB or Purchase.IsOpen() then
@@ -840,6 +845,7 @@ function Buy.SearchFavorites()
     HideRecent()
     -- One click, one query, sorted like a search. The quality filter isn't sent (Blizzard's
     -- favorites search takes none), so no "lower qualities" note follows.
+    Favorites.MarkAsked()
     C_AuctionHouse.SearchForFavorites(PRICE_SORT)
     searchedQuality = 0
     SetStatus("Searching your favorites...")
