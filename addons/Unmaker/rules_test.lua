@@ -45,6 +45,10 @@ do
     db = R.EnsureDB({ settings = { keepEpics = false, openOnLoot = "yes" }, kept = "broken" })
     Check("a saved choice is kept and a damaged value goes back to its default",
         db.settings.keepEpics == false and db.settings.openOnLoot == false and type(db.kept) == "table")
+    Check("EnsureDB keeps a dragged button spot and drops a damaged one",
+        R.EnsureDB({ buttonSpot = { x = 1, y = 2 } }).buttonSpot.y == 2
+        and R.EnsureDB({ buttonSpot = { x = "a", y = 2 } }).buttonSpot == nil
+        and R.EnsureDB({ buttonSpot = 5 }).buttonSpot == nil)
     db = R.EnsureDB({ kept = { [100] = true, bad = true, [200] = "no" } })
     Check("only item IDs marked true stay on the keep list", db.kept[100] == true and db.kept.bad == nil
         and db.kept[200] == nil)
@@ -192,9 +196,10 @@ do
     Check("an unknown setting is refused", not R.SetSetting(db, "castFaster", true) and db.settings.castFaster == nil)
     Check("a setting only takes true or false", not R.SetSetting(db, "keepEpics", "no")
         and db.settings.keepEpics == true)
-    Check("settings are listed in a fixed order for the Settings tab", #R.SETTINGS == 7
+    Check("settings are listed in a fixed order for the Settings tab", #R.SETTINGS == 8
         and R.SETTINGS[1].key == "keepEpics" and R.SETTINGS[6].key == "bagButton"
-        and R.SETTINGS[7].key == "tooltipResults")
+        and R.SETTINGS[7].key == "bagButtonWithBags" and R.SETTINGS[8].key == "tooltipResults")
+    Check("the button shows only with the bags by default", R.EnsureDB(nil).settings.bagButtonWithBags == true)
     Check("the bag button shows by default", R.EnsureDB(nil).settings.bagButton == true)
     Check("disenchant results show on tooltips by default", R.EnsureDB(nil).settings.tooltipResults == true)
 end

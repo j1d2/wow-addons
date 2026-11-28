@@ -36,7 +36,9 @@ PriceLedger.SPREAD_DIGITS = 2
 PriceLedger.SETTINGS = {
     { key = "tooltipPrices", label = "Show prices on item tooltips", default = true },
     { key = "tooltipDetails", label = "Show the day lines on tooltips without holding Shift", default = false },
-    { key = "priceCheckButton", label = "Show a Price Check button above the bags", default = true },
+    { key = "priceCheckButton", label = "Show a Price Check button (drag it anywhere)", default = true },
+    { key = "priceCheckWithBags", label = "Only while my bags are open (turn off for a bag addon like Bagnon)",
+        default = true },
     -- Off: Buy buys at once, as one click (PlaceBid needs only that click).
     { key = "confirmItemBuys", label = "Confirm before buying gear and other single items", default = true },
     -- Off: Buy asks the house's price and buys at it when it hasn't gone up; a rise still asks.
@@ -519,6 +521,11 @@ function PriceLedger.EnsureDB(db)
     db.ledger = PriceLedger.CleanLedger(db.ledger)
     db.auctions = PriceLedger.CleanAuctions(db.auctions)
     db.favorites = PriceLedger.CleanFavorites(db.favorites)
+    -- The Price Check button's dragged spot (its centre, in UIParent's units), or none.
+    local spot = db.buttonSpot
+    if type(spot) ~= "table" or type(spot.x) ~= "number" or type(spot.y) ~= "number" then
+        db.buttonSpot = nil
+    end
     PriceLedger.DAYS_KEPT = db.settings.historyDays or PriceLedger.HISTORY_CHOICES[1]
     if db.settings.chartView ~= nil and PriceLedger.ChartView(db) ~= db.settings.chartView then
         db.settings.chartView = nil

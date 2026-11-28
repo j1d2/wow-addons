@@ -20,8 +20,8 @@ function Settings.BuildPanel()
         box:SetChecked(HouseLedgerDB.settings[setting.key] == true)
         box:SetScript("OnClick", function(self)
             HouseLedgerDB.settings[setting.key] = self:GetChecked() == true
-            if setting.key == "priceCheckButton" and ui.priceCheck then
-                PC.UpdateBagButtons()
+            if (setting.key == "priceCheckButton" or setting.key == "priceCheckWithBags") and ui.priceCheck then
+                PC.UpdateButton()
             end
         end)
         local label = U.Cell(ui.settingsPanel, "GameFontHighlight", "LEFT")

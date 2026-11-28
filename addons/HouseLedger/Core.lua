@@ -121,8 +121,6 @@ state.currentTab = C.BUY_TAB
 -- changes to it. These mark what to catch up on when combat ends.
 state.afterCombat = false
 state.buildAfterCombat = false
--- Bag button work that waits for combat to end: making them, or showing or hiding them.
-state.bagButtonsPending = false
 -- The house key of the auction house that is open (a goblin one is its own house), set when it
 -- opens and cleared when it closes. The window reads this house; tooltips always read the
 -- player's own faction's.

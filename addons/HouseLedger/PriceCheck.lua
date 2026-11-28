@@ -208,40 +208,117 @@ function PC.Toggle(name)
     end
 end
 
---- Shows or hides the Price Check buttons above the bags, as Settings says. The bag windows can
--- count as protected, so in combat this waits for OnCombatEnded.
-function PC.UpdateBagButtons()
-    if U.InCombat() then
-        state.bagButtonsPending = true
-        return
-    end
-    for _, button in ipairs(ui.priceCheck.bagButtons) do
-        if HouseLedgerDB.settings.priceCheckButton then button:Show() else button:Hide() end
+-- The Price Check button: one frame of HouseLedger's own on the screen, not a child of Blizzard's
+-- bag windows, so it also shows with a bag addon that replaces them (Bagnon). It can be dragged
+-- anywhere (HouseLedgerDB.buttonSpot); until then, or after a right-click, it sits where the
+-- old one did, over the right of the open bag window. It is never anchored to the bag window: a
+-- frame anchored to a protected frame becomes protected too, and could not show in combat.
+local BUTTON_RIGHT_INSET = 84 -- left of Unmaker's button, which sits at the bag window's right edge
+
+--- The bag window that is open, the combined one first, or nil.
+-- @return the frame, or nil
+local function OpenBagFrame()
+    for _, bagFrame in ipairs({ _G.ContainerFrameCombinedBags, _G.ContainerFrame1 }) do
+        if type(bagFrame) == "table" and bagFrame:IsShown() then
+            return bagFrame
+        end
     end
 end
 
---- Makes the Price Check buttons above the game's bag windows, once, out of combat; left of
--- Unmaker's so both fit. They are kept here, never written onto Blizzard's bag frames.
-function PC.MakeBagButtons()
-    if U.InCombat() then
-        state.bagButtonsPending = true
+--- Puts the button at its saved spot, or over the right of the open bag window (its corner copied
+-- in UIParent's units, never anchored to it), or near the bottom right of the screen.
+local function PlaceButton()
+    local button = ui.priceCheck.button
+    local spot = HouseLedgerDB.buttonSpot
+    button:ClearAllPoints()
+    if spot then
+        button:SetPoint("CENTER", UIParent, "BOTTOMLEFT", spot.x, spot.y)
         return
     end
-    if #ui.priceCheck.bagButtons == 0 then
-        for _, bagFrame in ipairs({ _G.ContainerFrameCombinedBags, _G.ContainerFrame1 }) do
-            if type(bagFrame) == "table" then
-                local button = CreateFrame("Button", nil, bagFrame, "UIPanelButtonTemplate")
-                button:SetSize(90, 20)
-                button:SetText("Price Check")
-                button:SetPoint("BOTTOMRIGHT", bagFrame, "TOPRIGHT", -84, 2)
-                button:SetScript("OnClick", function()
-                    PC.Toggle()
-                end)
-                ui.priceCheck.bagButtons[#ui.priceCheck.bagButtons + 1] = button
-            end
+    local bagFrame = OpenBagFrame()
+    local right, top = bagFrame and bagFrame:GetRight(), bagFrame and bagFrame:GetTop()
+    if right and top then
+        local scale = (bagFrame:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+        button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", right * scale - BUTTON_RIGHT_INSET, top * scale + 2)
+    else
+        button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -BUTTON_RIGHT_INSET - 20, 320)
+    end
+end
+
+--- Shows or hides the Price Check button, as Settings says: off, always, or only while a bag
+-- window is open.
+function PC.UpdateButton()
+    local settings = HouseLedgerDB.settings
+    local button = ui.priceCheck.button
+    if settings.priceCheckButton and (not settings.priceCheckWithBags or OpenBagFrame() ~= nil) then
+        PlaceButton()
+        button:Show()
+    else
+        button:Hide()
+    end
+end
+
+--- After a bag window opens or closes. Blizzard places it after showing it, so the button
+-- follows a frame later.
+local function OnBagsChanged()
+    C_Timer.After(0, PC.UpdateButton)
+end
+
+--- The button's hover text.
+-- @param button the button
+local function ShowButtonTooltip(button)
+    GameTooltip:SetOwner(button, "ANCHOR_TOP")
+    GameTooltip:AddLine("Price Check")
+    GameTooltip:AddLine("Click to open it. Drag to move this button; right-click puts it back over your bags.",
+        1, 1, 1, true)
+    GameTooltip:Show()
+end
+
+--- Makes the Price Check button, once, and follows the bag windows' showing and hiding
+-- (HookScript only listens; nothing is changed on Blizzard's frames).
+function PC.MakeButton()
+    local button = CreateFrame("Button", "HouseLedgerPriceCheckButton", UIParent, "UIPanelButtonTemplate")
+    button:SetSize(90, 20)
+    button:SetText("Price Check")
+    button:SetFrameStrata("MEDIUM")
+    button:SetMovable(true)
+    button:SetClampedToScreen(true)
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:RegisterForDrag("LeftButton")
+    button:SetScript("OnClick", function(_, mouseButton)
+        if mouseButton == "RightButton" then
+            HouseLedgerDB.buttonSpot = nil
+            PC.UpdateButton()
+        else
+            PC.Toggle()
+        end
+    end)
+    button:SetScript("OnDragStart", function(self)
+        self:StartMoving()
+    end)
+    button:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        -- HouseLedger keeps the spot, so the game's layout file doesn't move it too.
+        self:SetUserPlaced(false)
+        local x, y = self:GetCenter()
+        if x and y then
+            HouseLedgerDB.buttonSpot = { x = math.floor(x + 0.5), y = math.floor(y + 0.5) }
+        end
+        PC.UpdateButton()
+    end)
+    button:SetScript("OnEnter", ShowButtonTooltip)
+    button:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    button:Hide()
+    ui.priceCheck.button = button
+    for _, bagFrame in ipairs({ _G.ContainerFrameCombinedBags, _G.ContainerFrame1 }) do
+        if type(bagFrame) == "table" and type(bagFrame.HookScript) == "function" then
+            bagFrame:HookScript("OnShow", OnBagsChanged)
+            bagFrame:HookScript("OnHide", OnBagsChanged)
         end
     end
-    PC.UpdateBagButtons()
+    PC.UpdateButton()
 end
 
 --- Makes the Price Check window: a search box over saved item names, a list with the last price
@@ -390,9 +467,7 @@ function PC.Build()
     ui.priceCheck.status:SetPoint("BOTTOMLEFT", ui.priceCheck, "BOTTOMLEFT", 14, 8)
     ui.priceCheck.status:SetPoint("RIGHT", ui.priceCheck, "RIGHT", -14, 0)
 
-    ui.priceCheck.bagButtons = {}
-    ui.priceCheck.updateBagButtons = PC.UpdateBagButtons
-    PC.MakeBagButtons()
+    PC.MakeButton()
 end
 
 -- /pc and /pricecheck open Price Check; a name after it searches for that name.

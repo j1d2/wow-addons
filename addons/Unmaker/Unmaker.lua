@@ -47,7 +47,7 @@ layout.VENDOR_WIDTH = 60
 -- (22 high, 4 up), so they sit in ButtonFrameTemplate's 26-pixel button bar under the dark inset.
 layout.CAST_WIDTH, layout.CAST_HEIGHT, layout.CAST_BOTTOM = 150, 22, 4
 -- Settings: the gap between checkboxes, and Disenchant next's key button and action bar icon.
-layout.SETTING_GAP = 28
+layout.SETTING_GAP = 26
 layout.KEY_WIDTH, layout.BAR_SIZE = 90, 24
 -- The title bar's condense button: the close button's size, 1 left of it (as on the World Map).
 layout.TOGGLE_SIZE = 24
@@ -132,8 +132,9 @@ local selectedButton, nextButton
 local quick = {}
 local rowFrames = {}
 local settingBoxes = {}
--- The Unmaker buttons above the game's bag windows, kept here, not on Blizzard's frames.
-local bagButtons = {}
+-- The Unmaker button: one frame of Unmaker's own on the screen (openButton.button), not a child of
+-- Blizzard's bag windows, so it also shows with a bag addon that replaces them (Bagnon).
+local openButton = {}
 
 --- Whether the game is in combat lockdown.
 -- @return true in combat, false otherwise or without InCombatLockdown
@@ -1133,11 +1134,49 @@ local function BuildKept()
     kept.panel:Hide()
 end
 
---- Shows or hides the Unmaker buttons above the bags, as the "bagButton" setting says.
--- /unmaker opens the window either way.
-local function UpdateBagButtons()
-    for _, button in ipairs(bagButtons) do
-        if db.settings.bagButton then button:Show() else button:Hide() end
+--- The bag window that is open, the combined one first, or nil.
+-- @return the frame, or nil
+function openButton.OpenBagFrame()
+    for _, bagFrame in ipairs({ _G.ContainerFrameCombinedBags, _G.ContainerFrame1 }) do
+        if type(bagFrame) == "table" and bagFrame:IsShown() then
+            return bagFrame
+        end
+    end
+end
+
+--- Puts the button at its dragged spot (UnmakerDB.buttonSpot), or over the right edge of the open
+-- bag window, where the old one sat (its corner copied in UIParent's units, never anchored to it:
+-- a frame anchored to a protected frame becomes protected too, and could not show in combat), or
+-- near the bottom right of the screen.
+function openButton.Place()
+    local button, spot = openButton.button, db.buttonSpot
+    button:ClearAllPoints()
+    if spot then
+        button:SetPoint("CENTER", UIParent, "BOTTOMLEFT", spot.x, spot.y)
+        return
+    end
+    local bagFrame = openButton.OpenBagFrame()
+    local right, top = bagFrame and bagFrame:GetRight(), bagFrame and bagFrame:GetTop()
+    if right and top then
+        local scale = (bagFrame:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+        button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", right * scale, top * scale + 2)
+    else
+        button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -20, 320)
+    end
+end
+
+--- Shows or hides the Unmaker button, as Settings says: off, always, or only while a bag window
+-- is open. /unmaker opens the window either way.
+function openButton.Update()
+    local button = openButton.button
+    if button == nil then
+        return
+    end
+    if db.settings.bagButton and (not db.settings.bagButtonWithBags or openButton.OpenBagFrame() ~= nil) then
+        openButton.Place()
+        button:Show()
+    else
+        button:Hide()
     end
 end
 
@@ -1165,8 +1204,8 @@ local function BuildSettings()
         box:SetChecked(db.settings[setting.key])
         box:SetScript("OnClick", function(self)
             R.SetSetting(db, self.key, self:GetChecked() == true)
-            if self.key == "bagButton" then
-                UpdateBagButtons()
+            if self.key == "bagButton" or self.key == "bagButtonWithBags" then
+                openButton.Update()
             end
             Refresh()
         end)
@@ -1217,19 +1256,62 @@ local function BuildTab(id, label)
     return tab
 end
 
---- Put a small "Unmaker" button on a Blizzard bag window. It is a child of that window, so it
--- shows and hides with it, and it only opens or closes Unmaker's own window.
--- @param bagFrame ContainerFrame1 or ContainerFrameCombinedBags, if the game has it
-local function AddBagButton(bagFrame)
-    if type(bagFrame) ~= "table" then
-        return
-    end
-    local button = CreateFrame("Button", nil, bagFrame, "UIPanelButtonTemplate")
+--- Makes the Unmaker button, once: a click opens or closes Unmaker's window, a drag moves the
+-- button (the spot is kept), a right-click puts it back over the bags. It follows the bag windows'
+-- showing and hiding a frame later, as Blizzard places them after showing them (HookScript only
+-- listens; nothing changes on Blizzard's frames).
+function openButton.Make()
+    local button = CreateFrame("Button", "UnmakerOpenButton", UIParent, "UIPanelButtonTemplate")
     button:SetSize(80, 20)
     button:SetText("Unmaker")
-    button:SetPoint("BOTTOMRIGHT", bagFrame, "TOPRIGHT", 0, 2)
-    button:SetScript("OnClick", Toggle)
-    bagButtons[#bagButtons + 1] = button
+    button:SetFrameStrata("MEDIUM")
+    button:SetMovable(true)
+    button:SetClampedToScreen(true)
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:RegisterForDrag("LeftButton")
+    button:SetScript("OnClick", function(_, mouseButton)
+        if mouseButton == "RightButton" then
+            db.buttonSpot = nil
+            openButton.Update()
+        else
+            Toggle()
+        end
+    end)
+    button:SetScript("OnDragStart", function(self)
+        self:StartMoving()
+    end)
+    button:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        -- Unmaker keeps the spot, so the game's layout file doesn't move it too.
+        self:SetUserPlaced(false)
+        local x, y = self:GetCenter()
+        if x and y then
+            db.buttonSpot = { x = math.floor(x + 0.5), y = math.floor(y + 0.5) }
+        end
+        openButton.Update()
+    end)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Unmaker")
+        GameTooltip:AddLine("Click to open it. Drag to move this button; right-click puts it back over your bags.",
+            1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+    button:Hide()
+    openButton.button = button
+    local function Later()
+        C_Timer.After(0, openButton.Update)
+    end
+    for _, bagFrame in ipairs({ _G.ContainerFrameCombinedBags, _G.ContainerFrame1 }) do
+        if type(bagFrame) == "table" and type(bagFrame.HookScript) == "function" then
+            bagFrame:HookScript("OnShow", Later)
+            bagFrame:HookScript("OnHide", Later)
+        end
+    end
+    openButton.Update()
 end
 
 
@@ -1736,9 +1818,6 @@ local function BuildFrame()
     PanelTemplates_SetNumTabs(frame, 5)
     PanelTemplates_SetTab(frame, 1)
 
-    AddBagButton(_G.ContainerFrameCombinedBags)
-    AddBagButton(_G.ContainerFrame1)
-    UpdateBagButtons()
     built = true
     if charDB.compact then
         quick.toggle:Minimize()
@@ -1833,6 +1912,8 @@ function handlers.ADDON_LOADED(name)
     charDB = R.EnsureCharDB(UnmakerCharDB)
     UnmakerCharDB = charDB
     HookTooltips()
+    -- The button is Unmaker's own plain frame, so it is made even in combat.
+    openButton.Make()
     if not InCombat() then
         BuildFrame()
     end

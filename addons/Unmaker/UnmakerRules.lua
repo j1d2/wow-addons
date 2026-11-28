@@ -37,7 +37,9 @@ R.SETTINGS = {
     { key = "hideSetItems", label = "Hide items in equipment sets", default = true },
     { key = "openOnLoot", label = "Open when I loot something to disenchant", default = false },
     { key = "openOnBags", label = "Open and close with my bags", default = false },
-    { key = "bagButton", label = "Show the Unmaker button above the bags", default = true },
+    { key = "bagButton", label = "Show the Unmaker button (drag it anywhere)", default = true },
+    { key = "bagButtonWithBags", label = "Only while my bags are open (off for a bag addon like Bagnon)",
+        default = true },
     { key = "tooltipResults", label = "Show what an item disenchants into on its tooltip", default = true },
 }
 
@@ -88,6 +90,11 @@ function R.EnsureDB(db)
         if type(db.settings[key]) ~= "boolean" then
             db.settings[key] = default
         end
+    end
+    -- The Unmaker button's dragged spot (its centre, in UIParent's units), or none.
+    local spot = db.buttonSpot
+    if type(spot) ~= "table" or type(spot.x) ~= "number" or type(spot.y) ~= "number" then
+        db.buttonSpot = nil
     end
     if type(db.kept) ~= "table" then
         db.kept = {}
