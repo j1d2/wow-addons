@@ -126,7 +126,7 @@ Scroll with the mouse wheel; the line at the bottom says which matches show and 
 2. **Day lines on tooltips** without holding Shift.
 3. **The Price Check button** (right) on or off, and whether it shows only while your bags are open. Drag it anywhere; right-click puts it back over your bags. With a bag addon such as Bagnon, turn "only while my bags are open" off.
 4. **Confirm before buying**, for gear and for stackables: on by default. Off, **Buy** buys at once; a stackable whose price went up still asks.
-5. **Price history:** keep 14, 30 or 60 days. Longer history uses more memory and makes a bigger saved file: 60 days takes about three times as much as 14. Going back to 14 drops the older days right away.
+5. **Price history:** keep 14, 30 or 60 days. With 30 or 60, the details, Sell tab, Price Check and Shift tooltips add a 30-day line (the Buy list then shows 14 rows to make room). Longer history uses more memory and makes a bigger saved file: 60 days takes about three times as much as 14. Going back to 14 drops the older days right away.
 
 <p align="center"><sub>Game art in the screenshots © Blizzard Entertainment, Inc.</sub></p>
 

@@ -22,11 +22,12 @@ local SELL_LINES = {
     { "low", "Lowest now" },
     { "atLow", "Up at that price" },
     { "total", "Up in all" },
-    -- Labels of these five are filled from PriceLedger.WindowLines.
+    -- Labels of these are filled from PriceLedger.WindowLines; 30 days only with 30+ days kept.
     { "w1", "1 day" },
     { "w3", "3 days" },
     { "w7", "7 days" },
     { "w14", "14 days" },
+    { "w30", "30 days" },
     { "spread", "Std dev, earlier scans" },
     { "based", "Based on" },
     { "trend", "Trend vs 7-day avg" },
@@ -35,9 +36,9 @@ local SELL_LINES = {
 -- Lines a little tight, so the hint fits in the dark box over the post controls.
 local SELL_LINE_HEIGHT = 17
 local LINES_TOP = -C.LIST_TOP - 72
-local LINES_BOTTOM = LINES_TOP - #SELL_LINES * SELL_LINE_HEIGHT
-
--- The Sell lines filled in order from PriceLedger.WindowLines.
+-- Where the lines end (Sell.ApplyLayout), and the ones filled in order from
+-- PriceLedger.WindowLines (the windows, then std dev).
+local LINES_BOTTOM = LINES_TOP - (#SELL_LINES - 1) * SELL_LINE_HEIGHT
 local WINDOW_KEYS = { "w1", "w3", "w7", "w14", "spread" }
 local SELL_PROMPT = "Drop an item from your bags here"
 local SELL_HELP = "Drop an item from your bags. One drop sends one search. Nothing is saved."
@@ -53,6 +54,34 @@ function Sell.SetStatus(text)
     if ui.sellPanel then
         ui.sellPanel.statusText:SetText(text)
     end
+end
+
+--- Places the Sell lines for the history kept: the 30-day line shows only with 30 or 60 days, and
+-- the lines under it, the hint and the chart's height follow. Runs at build and when the history
+-- length changes.
+function Sell.ApplyLayout()
+    local long = Price.WindowCount() > #Price.WINDOWS
+    WINDOW_KEYS = long and { "w1", "w3", "w7", "w14", "w30", "spread" } or { "w1", "w3", "w7", "w14", "spread" }
+    local row = 0
+    for _, line in ipairs(SELL_LINES) do
+        local key = line[1]
+        local shown = key ~= "w30" or long
+        ui.sellPanel.labels[key]:SetShown(shown)
+        ui.sellPanel.values[key]:SetShown(shown)
+        if shown then
+            local y = LINES_TOP - row * SELL_LINE_HEIGHT
+            ui.sellPanel.labels[key]:ClearAllPoints()
+            ui.sellPanel.labels[key]:SetPoint("TOPLEFT", ui.sellPanel, "TOPLEFT", 24, y)
+            ui.sellPanel.values[key]:ClearAllPoints()
+            ui.sellPanel.values[key]:SetPoint("TOPLEFT", ui.sellPanel, "TOPLEFT", VALUES_LEFT, y)
+            ui.sellPanel.values[key]:SetPoint("RIGHT", ui.sellPanel, "RIGHT", -16, 0)
+            row = row + 1
+        end
+    end
+    LINES_BOTTOM = LINES_TOP - row * SELL_LINE_HEIGHT
+    ui.sellPanel.hint:ClearAllPoints()
+    ui.sellPanel.hint:SetPoint("TOPLEFT", ui.sellPanel, "TOPLEFT", 24, LINES_BOTTOM - 4)
+    ui.sellPanel.hint:SetPoint("RIGHT", ui.sellPanel, "RIGHT", -16, 0)
 end
 
 --- Resets the Sell tab's labels and values to "-" and empties its hint.
@@ -322,8 +351,7 @@ function Sell.BuildPanel()
     -- Sized and placed by ShowSellChart once an item's values are in.
     ui.sellPanel.chart = Chart.Build(ui.sellPanel, SELL_CHART_MIN_WIDTH, LINES_TOP - LINES_BOTTOM)
     ui.sellPanel.hint = U.Cell(ui.sellPanel, "GameFontHighlight", "LEFT")
-    ui.sellPanel.hint:SetPoint("TOPLEFT", ui.sellPanel, "TOPLEFT", 24, LINES_BOTTOM - 4)
-    ui.sellPanel.hint:SetPoint("RIGHT", ui.sellPanel, "RIGHT", -16, 0)
+    Sell.ApplyLayout()
     ClearSellValues()
 
     ui.sellPanel.statusText = U.Cell(ui.sellPanel, "GameFontHighlightSmall", "LEFT")

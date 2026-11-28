@@ -2518,6 +2518,71 @@ do
     Check("Buy hides the Settings panel", frame.buyPanel.shown and not panel.shown)
 end
 
+do
+    -- The 30-day line: with 30 or 60 days kept, Buy's details block gets a sixth line and its list
+    -- one row less; Sell and Price Check get the line too. Back to 14 days, all as before.
+    Setup()
+    world.now = 1762900000
+    local P = HouseLedgerPrice
+    local db = P.EmptyDB()
+    db.settings = { historyDays = 30 }
+    for back = 20, 0, -1 do
+        local best = {}
+        P.Consider(best, 2589, 1, 100 + back, "Linen Cloth", 1)
+        P.Consider(best, 4306, 1, 50, "Silk Cloth", 1)
+        P.Commit(db, "Alliance|TestRealm", best, world.now - back * 24 * 60 * 60)
+    end
+    _G.HouseLedgerDB = db
+    Load()
+    OpenHouse()
+    world.browseResults = BrowseResults(10, 40)
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    local frame = MainFrame()
+    local panel = frame.buyPanel
+    local function ShownRows()
+        local count = 0
+        for _, row in ipairs(ResultRows()) do
+            if row.shown and row.parent == panel.list then
+                count = count + 1
+            end
+        end
+        return count
+    end
+    local function LinesShown(lines)
+        local count = 0
+        for _, line in ipairs(lines) do
+            count = count + (line.left.shown and 1 or 0)
+        end
+        return count
+    end
+    Check("30 days: Buy shows 14 rows and 6 details lines", ShownRows() == 14 and LinesShown(panel.allDetailLines) == 6
+        and #panel.detailLines == 6)
+    Check("30 days: the dark box ends one line higher", frame.Inset.points[#frame.Inset.points][5] == 148 + 15)
+
+    Drop({ itemID = 2589, commodity = true, count = 5 })
+    local sell = frame.sellPanel
+    Check("30 days: the Sell tab has a 30-day line, after 14 days", sell.labels.w30.shown
+        and sell.labels.w30.text:find("^30 days") ~= nil and sell.labels.spread.text == "Std dev, earlier scans")
+    CloseHouse()
+    _G.SlashCmdList.HOUSELEDGERPC("linen")
+    local pc = _G.HouseLedgerPriceCheck
+    pc.rows[1]:GetScript("OnClick")(pc.rows[1])
+    Check("30 days: Price Check shows the 30-day line too", #pc.detailLines == 6
+        and pc.detailLines[5].left.text:find("^30 days") ~= nil)
+    _G.SlashCmdList.HOUSELEDGERPC("")
+
+    OpenHouse()
+    Click("Settings")
+    Pick(frame.settingsPanel.historyDropdown, "14 days")
+    Click("Buy")
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Check("14 days: back to 15 rows and 5 lines, without a reload", ShownRows() == 15
+        and LinesShown(panel.allDetailLines) == 5 and frame.Inset.points[#frame.Inset.points][5] == 148)
+    Check("14 days: no 30-day line on Sell", not sell.labels.w30.shown)
+    pc.rows[1]:GetScript("OnClick")(pc.rows[1])
+    Check("14 days: Price Check back to 5 lines", #pc.detailLines == 5)
+end
+
 
 -- ---------------------------------------------------------------------
 -- Show: everything, gear this character can use, or recipes for its professions
