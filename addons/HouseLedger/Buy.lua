@@ -6,6 +6,7 @@ the clicked row's details, and the one browse query a Search click sends.
 local _, ns = ...
 local C, ui, state, Price, U, Chart, Buy, Purchase = ns.C, ns.ui, ns.state, ns.Price, ns.U, ns.Chart, ns.Buy,
     ns.Purchase
+local Favorites = ns.Favorites
 
 -- Below this width the Avg 7d column is hidden; a row click still
 -- shows the averages in the details block.
@@ -90,6 +91,8 @@ local function SetStatus(text)
         ui.statusText:SetText(text)
     end
 end
+-- Favorites.lua says why a star click did nothing on the same line.
+Buy.SetStatus = SetStatus
 
 --- Shows a message in large text in the middle of the Buy list, where an empty list draws the
 -- eye; nil hides it.
@@ -191,6 +194,7 @@ local function FillRow(row, result)
         mark = mark .. " " .. Price.DEAL_ICON
     end
     row.trendText:SetText(mark)
+    Favorites.ShowStar(row, result.itemKey)
     U.MarkRow(row, U.SameItemKey(result, pickedResult))
     row:Show()
 end
@@ -269,7 +273,9 @@ function Buy.RefreshMarket()
         marketCache.house = house
     end
     marketList = {}
-    local view = marketCache[C.MARKET_VIEWS[state.marketView].key]
+    local key = C.MARKET_VIEWS[state.marketView].key
+    -- Favorites change between scans, so that view is worked out every time (it is short).
+    local view = key == "favorites" and Price.FavoriteEntries(house, HouseLedgerDB.favorites) or marketCache[key]
     local limits = { text = state.marketText, minQuality = state.filter.minQuality, minLevel = state.filter.minLevel,
         maxLevel = state.filter.maxLevel }
     local check = limits.text ~= "" or Price.FilterActive(limits)
@@ -470,6 +476,7 @@ end
 --- Reads the new browse results, scrolls to the top and draws them.
 function Buy.ShowResults()
     state.results = C_AuctionHouse.GetBrowseResults() or {}
+    Favorites.Learn(state.results)
     Buy.FilterResults()
     scrollOffset = 0
     if state.currentTab == C.MARKET_TAB or Purchase.IsOpen() then
@@ -790,6 +797,36 @@ function Buy.SendSearch()
     SetStatus(text ~= "" and ("Searching for " .. text .. "...") or searching)
 end
 
+--- The favorites button (Blizzard's star left of the search box): one search for every starred
+-- item, as Blizzard's own star button sends (SearchForFavorites). Sends nothing with the house
+-- closed or busy, or with no favorites.
+function Buy.SearchFavorites()
+    if not AuctionHouseFrame or not AuctionHouseFrame:IsShown() then
+        SetStatus("Open the auction house first.")
+        return
+    end
+    if type(C_AuctionHouse.FavoritesAreAvailable) ~= "function" or not C_AuctionHouse.FavoritesAreAvailable() then
+        SetStatus("The auction house hasn't loaded your favorites yet. Try again in a moment.")
+        return
+    end
+    if not C_AuctionHouse.HasFavorites() then
+        SetStatus("No favorites yet. Click the star at the left of a row to add one.")
+        return
+    end
+    if not C_AuctionHouse.IsThrottledMessageSystemReady() then
+        SetStatus("The auction house is still busy. Wait, then click the star again.")
+        return
+    end
+    SetNotice(nil)
+    Purchase.Close()
+    HideRecent()
+    -- One click, one query, sorted like a search. The quality filter isn't sent (Blizzard's
+    -- favorites search takes none), so no "lower qualities" note follows.
+    C_AuctionHouse.SearchForFavorites(PRICE_SORT)
+    searchedQuality = 0
+    SetStatus("Searching your favorites...")
+end
+
 --- Anchors one line of cells, right to left.
 -- The order is trend, typical, available, price; then the name fills what is
 -- left beside the icon.
@@ -819,7 +856,7 @@ local function AnchorCells(cells, showTypical)
     if cells.icon then
         cells.name:SetPoint("LEFT", cells.icon, "RIGHT", 4, 0)
     else
-        cells.name:SetPoint("LEFT", cells.parent, "LEFT", 4 + C.ICON_SIZE + 4, 0)
+        cells.name:SetPoint("LEFT", cells.parent, "LEFT", C.ROW_ICON_LEFT + C.ICON_SIZE + 4, 0)
     end
     cells.name:SetPoint("RIGHT", cells.ilvl, "LEFT", -COLUMN_GAP, 0)
 end
@@ -837,7 +874,8 @@ function Buy.BuildRow(list, index)
     U.AddSelection(row)
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(C.ICON_SIZE, C.ICON_SIZE)
-    row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
+    row.icon:SetPoint("LEFT", row, "LEFT", C.ROW_ICON_LEFT, 0)
+    Favorites.AddStar(row)
     row.nameText = U.Cell(row, "GameFontHighlightSmall", "LEFT")
     row.ilvlText = U.Cell(row, "GameFontHighlightSmall", "RIGHT")
     row.priceText = U.Cell(row, "GameFontHighlightSmall", "RIGHT")

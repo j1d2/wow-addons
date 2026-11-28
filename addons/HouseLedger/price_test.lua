@@ -599,6 +599,48 @@ do
         and #P.Market(nil).rises == 0)
 end
 
+-- Favorites: the saved copy of Blizzard's stars, and the Market view's rows from saved scans.
+do
+    Check("favorites: a saved copy keeps item IDs marked true, drops the rest",
+        next(P.CleanFavorites(nil)) == nil and P.CleanFavorites({ [5] = true, [6] = false, x = true, [7] = "y" })[5]
+        and P.CleanFavorites({ [5] = true, [6] = false })[6] == nil
+        and P.CleanFavorites({ x = true }).x == nil)
+    Check("favorites: EnsureDB gives one", type(P.EnsureDB(nil).favorites) == "table")
+
+    local db = P.EmptyDB()
+    local plan = {
+        [1] = { name = "Zinc Bar", prices = { 100, 100, 100, 100, 50 } },  -- a deal now
+        [2] = { name = "Apple", prices = { 100, 100, 100, 100, 100 } },    -- steady
+        [3] = { name = "Gone Now", prices = { 100, 100 } },                -- not in the last scan
+        [4] = { name = "Not Starred", prices = { 100, 100, 100, 100, 100 } },
+    }
+    for day = 1, 5 do
+        local best = {}
+        for itemID, item in pairs(plan) do
+            if item.prices[day] then
+                P.Consider(best, itemID, 1, item.prices[day], item.name, 2)
+            end
+        end
+        P.Commit(db, "Alliance|Test", best, At(day - 5))
+    end
+    local house = db.houses["Alliance|Test"]
+    local rows = P.FavoriteEntries(house, { [1] = true, [2] = true, [3] = true, [99] = true })
+    local names = {}
+    for index, entry in ipairs(rows) do
+        names[index] = entry.name
+    end
+    Check("favorites: every starred item the house has saved, by name; one never seen is left out",
+        table.concat(names, ",") == "Apple,Gone Now,Zinc Bar")
+    local zinc = rows[3]
+    Check("favorites: a row carries what Market rows show, judged like Market",
+        zinc.itemID == 1 and zinc.unit == 50 and zinc.typical == 100 and zinc.deal == true
+        and math.abs(zinc.trendPct + 0.5) < 1e-9)
+    Check("favorites: an item not in the last scan still shows, with its last price and when",
+        rows[2].unit == 100 and rows[2].seen ~= house.scannedAt)
+    Check("favorites: none starred, or no house: no rows", #P.FavoriteEntries(house, {}) == 0
+        and #P.FavoriteEntries(nil, { [1] = true }) == 0)
+end
+
 -- Filters: name, quality and item level
 do
     local labels = {}

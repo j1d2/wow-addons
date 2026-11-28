@@ -58,6 +58,10 @@ readonly BUY_API='C_AuctionHouse\.(PlaceBid|StartCommoditiesPurchase|ConfirmComm
 readonly BUY_FILE='Purchase.lua'
 readonly POST_API='C_AuctionHouse\.(PostCommodity|PostItem|ConfirmPostCommodity|ConfirmPostItem)([^A-Za-z0-9_]|$)'
 readonly POST_FILE='Post.lua'
+# Changing Blizzard's auction house favorites (its server-side star list): only in this file, on the
+# player's star click, each use with a reviewed note.
+readonly FAVORITE_API='C_AuctionHouse\.SetFavoriteItem([^A-Za-z0-9_]|$)'
+readonly FAVORITE_FILE='Favorites.lua'
 
 # RULES.md: Blizzard's auction window is read or followed (hooksecurefunc), never
 # changed. A method call on it or on one of its parts (AuctionHouseFrame.SearchBar,
@@ -241,7 +245,8 @@ check_toc() {
 # need a reviewed note and lack one (REVIEW_API, REVIEW_NOTE), and for method calls on
 # Blizzard's auction window that do more than read it (HOUSE_CALL, HOUSE_READS).
 # Globals:
-#   BANNED_API, REVIEW_API, REVIEW_NOTE, BUY_API, BUY_FILE, POST_API, POST_FILE, HOUSE_CALL, HOUSE_READS
+#   BANNED_API, REVIEW_API, REVIEW_NOTE, BUY_API, BUY_FILE, POST_API, POST_FILE, FAVORITE_API,
+#   FAVORITE_FILE, HOUSE_CALL, HOUSE_READS
 #   failures (counted through problem)
 # Outputs:
 #   Writes each hit, with file and line, to stdout.
@@ -279,6 +284,15 @@ check_policy() {
                     "uses '$name', which needs a '-- reviewed: <why>' note on the same line (RULES.md)"
             fi
         done < <(grep -n -E -- "$POST_API" "$file" || true)
+        while IFS= read -r hit; do
+            name="$(grep -o -E -- "$FAVORITE_API" <<<"${hit#*:}" | head -n 1 | sed -E 's/[^A-Za-z0-9_]$//')"
+            if [[ "$(basename "$file")" != "$FAVORITE_FILE" ]]; then
+                problem "$(rel "$file"):${hit%%:*}" "changes favorites with '$name' outside $FAVORITE_FILE (RULES.md)"
+            elif ! grep -q -E -- "$REVIEW_NOTE" <<<"${hit#*:}"; then
+                problem "$(rel "$file"):${hit%%:*}" \
+                    "uses '$name', which needs a '-- reviewed: <why>' note on the same line (RULES.md)"
+            fi
+        done < <(grep -n -E -- "$FAVORITE_API" "$file" || true)
         while IFS= read -r hit; do
             problem "$(rel "$file"):${hit%%:*}" "changes Blizzard's auction window ('${hit#*:}'); only read or hook it"
         done < <(grep -n -o -E -- "$HOUSE_CALL" "$file" | grep -v -E -- "$HOUSE_READS" || true)

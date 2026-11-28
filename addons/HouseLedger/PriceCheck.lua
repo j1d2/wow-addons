@@ -4,6 +4,7 @@ Price Check (/pc): saved prices anywhere, with no auction house. Sends nothing.
 
 local _, ns = ...
 local C, ui, state, Price, U, Chart, PC = ns.C, ns.ui, ns.state, ns.Price, ns.U, ns.Chart, ns.PC
+local Favorites = ns.Favorites
 
 -- Price Check layout: column headings under the search box, the rows, then the details and the
 -- chart.
@@ -58,7 +59,9 @@ function PC.Render()
         row.entry = entry
         if entry then
             local info = entry.info
-            row.nameText:SetText(entry.name)
+            -- Blizzard's star from the saved copy: Price Check works away from the house.
+            row.nameText:SetText(Favorites.IsSaved(entry.itemID) and (Favorites.STAR_MARKUP .. " " .. entry.name)
+                or entry.name)
             local r, g, b = 1, 1, 1
             if Price.IsQuality(entry.quality) and C_Item and type(C_Item.GetItemQualityColor) == "function" then
                 r, g, b = C_Item.GetItemQualityColor(entry.quality)

@@ -461,6 +461,19 @@ local function MigrateRowFromV1(row)
     row.history = nil
 end
 
+--- The saved copy of Blizzard's auction house favorites made safe: { [itemID] = true }.
+-- @param value the saved value, or anything
+-- @return the copy (a new table)
+function PriceLedger.CleanFavorites(value)
+    local favorites = {}
+    for itemID, on in pairs(type(value) == "table" and value or {}) do
+        if type(itemID) == "number" and on == true then
+            favorites[itemID] = true
+        end
+    end
+    return favorites
+end
+
 --- Makes the saved table usable and brings it up to DB_VERSION.
 -- Rows without `days` are migrated from version 1 (a file with no version or version 1). Every load brings
 -- each day to the current format (UpgradeDay: versions 2 and 3 to 4), which is safe to repeat.
@@ -505,6 +518,7 @@ function PriceLedger.EnsureDB(db)
     db.recentSearches = PriceLedger.CleanRecent(db.recentSearches)
     db.ledger = PriceLedger.CleanLedger(db.ledger)
     db.auctions = PriceLedger.CleanAuctions(db.auctions)
+    db.favorites = PriceLedger.CleanFavorites(db.favorites)
     PriceLedger.DAYS_KEPT = db.settings.historyDays or PriceLedger.HISTORY_CHOICES[1]
     if db.settings.chartView ~= nil and PriceLedger.ChartView(db) ~= db.settings.chartView then
         db.settings.chartView = nil
@@ -1779,6 +1793,19 @@ local function SortByMove(list, biggestRiseFirst)
     end)
 end
 
+--- Judges a saved row's last price against its own baseline window, as Stats does, adding up
+-- only that one window.
+-- @param row a saved item row with stats (HasStats)
+-- @param baseline a reused table; holds the baseline (typical, ...) afterwards
+-- @param base the baseline window's index
+-- @return the verdict (PriceLedger.Judge)
+local function JudgeSaved(row, baseline, base)
+    local latestKey, starts = WindowStarts(row.seen, WindowLengths())
+    AddUpWindows(row.days, latestKey, starts, base, base)
+    SetBaseline(baseline, row.unit, base)
+    return PriceLedger.Judge(baseline, row.unit)
+end
+
 --- The Market tab's three lists, from the items the house's last scan saw.
 -- Reads saved data only. Items missing from the last scan are left out.
 -- @param house a house table, or nil
@@ -1799,10 +1826,7 @@ function PriceLedger.Market(house)
     local baseline = {}
     for itemID, row in pairs(house.items) do
         if HasStats(row) and row.seen == house.scannedAt then
-            local latestKey, starts = WindowStarts(row.seen, WindowLengths())
-            AddUpWindows(row.days, latestKey, starts, base, base)
-            SetBaseline(baseline, row.unit, base)
-            local verdict = PriceLedger.Judge(baseline, row.unit)
+            local verdict = JudgeSaved(row, baseline, base)
             local listed = verdict.deal or verdict.trend == "down" or verdict.trend == "up"
             if listed then
                 local entry = {
@@ -1824,6 +1848,41 @@ function PriceLedger.Market(house)
     SortByMove(market.drops, false)
     SortByMove(market.rises, true)
     return market
+end
+
+--- The Market tab's Favorites view: every starred item this house has saved, by name, from
+-- saved scans only. An item missing from the last scan still shows, with its last price (seen
+-- says when); one the house never saved has nothing to show and is left out.
+-- @param house a saved house, or nil
+-- @param favorites the saved copy of Blizzard's stars, { [itemID] = true }
+-- @return list of entries { itemID, name, quality, unit, qty, seen, typical, trendPct, deal }
+function PriceLedger.FavoriteEntries(house, favorites)
+    local entries = {}
+    if type(house) ~= "table" or type(house.items) ~= "table" or type(favorites) ~= "table" then
+        return entries
+    end
+    local base = #PriceLedger.WINDOWS + 2
+    local baseline = {}
+    for itemID in pairs(favorites) do
+        local row = house.items[itemID]
+        if type(row) == "table" and type(row.unit) == "number" then
+            local entry = { itemID = itemID, name = row.name, quality = row.quality, unit = row.unit, qty = row.qty,
+                seen = row.seen }
+            if HasStats(row) then
+                local verdict = JudgeSaved(row, baseline, base)
+                entry.typical, entry.trendPct, entry.deal = baseline.typical, verdict.trendPct, verdict.deal
+            end
+            entries[#entries + 1] = entry
+        end
+    end
+    table.sort(entries, function(a, b)
+        local nameA, nameB = a.name or "", b.name or ""
+        if nameA ~= nameB then
+            return nameA < nameB
+        end
+        return a.itemID < b.itemID
+    end)
+    return entries
 end
 
 --- A house key as people read it: its side, "Horde|Realm" becomes "Horde", and a goblin
