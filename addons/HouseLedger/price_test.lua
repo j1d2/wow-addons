@@ -599,6 +599,48 @@ do
         and #P.Market(nil).rises == 0)
 end
 
+-- Favorites: the saved copy of Blizzard's stars, and the Market view's rows from saved scans.
+do
+    Check("favorites: a saved copy keeps item IDs marked true, drops the rest",
+        next(P.CleanFavorites(nil)) == nil and P.CleanFavorites({ [5] = true, [6] = false, x = true, [7] = "y" })[5]
+        and P.CleanFavorites({ [5] = true, [6] = false })[6] == nil
+        and P.CleanFavorites({ x = true }).x == nil)
+    Check("favorites: EnsureDB gives one", type(P.EnsureDB(nil).favorites) == "table")
+
+    local db = P.EmptyDB()
+    local plan = {
+        [1] = { name = "Zinc Bar", prices = { 100, 100, 100, 100, 50 } },  -- a deal now
+        [2] = { name = "Apple", prices = { 100, 100, 100, 100, 100 } },    -- steady
+        [3] = { name = "Gone Now", prices = { 100, 100 } },                -- not in the last scan
+        [4] = { name = "Not Starred", prices = { 100, 100, 100, 100, 100 } },
+    }
+    for day = 1, 5 do
+        local best = {}
+        for itemID, item in pairs(plan) do
+            if item.prices[day] then
+                P.Consider(best, itemID, 1, item.prices[day], item.name, 2)
+            end
+        end
+        P.Commit(db, "Alliance|Test", best, At(day - 5))
+    end
+    local house = db.houses["Alliance|Test"]
+    local rows = P.FavoriteEntries(house, { [1] = true, [2] = true, [3] = true, [99] = true })
+    local names = {}
+    for index, entry in ipairs(rows) do
+        names[index] = entry.name
+    end
+    Check("favorites: every starred item the house has saved, by name; one never seen is left out",
+        table.concat(names, ",") == "Apple,Gone Now,Zinc Bar")
+    local zinc = rows[3]
+    Check("favorites: a row carries what Market rows show, judged like Market",
+        zinc.itemID == 1 and zinc.unit == 50 and zinc.typical == 100 and zinc.deal == true
+        and math.abs(zinc.trendPct + 0.5) < 1e-9)
+    Check("favorites: an item not in the last scan still shows, with its last price and when",
+        rows[2].unit == 100 and rows[2].seen ~= house.scannedAt)
+    Check("favorites: none starred, or no house: no rows", #P.FavoriteEntries(house, {}) == 0
+        and #P.FavoriteEntries(nil, { [1] = true }) == 0)
+end
+
 -- Filters: name, quality and item level
 do
     local labels = {}
@@ -755,25 +797,44 @@ do
     Check("subject: another subject, or no format: nil", P.SubjectItem("Auction expired: %s", "Auction won: Rod") == nil
         and P.SubjectItem(nil, "Auction expired: Rod") == nil and P.SubjectItem("no slot", "no slot") == nil)
     Check("subject: special characters in the format are plain", P.SubjectItem("(%s) 100%.", "(Rod) 100%.") == "Rod")
-    -- In game a returned stack's subject ends in its size: "Auction expired: Small Spider Leg (59)".
-    local stackName, stackCount = P.SubjectItem("Auction expired: %s", "Auction expired: Small Spider Leg (59)")
-    Check("subject: a stack's size comes off the name and is its count", stackName == "Small Spider Leg"
-        and stackCount == 59)
-    Check("subject: a single item has no count", select(2, P.SubjectItem("Auction expired: %s",
-        "Auction expired: Silver Rod")) == nil)
+    -- In game a goblin-house return's subject ended in a number that wasn't its count: two mails,
+    -- 4 seconds apart, both "Auction expired: Small Spider Leg (59)", held 20 and (by the player) 19.
+    local plain, extra = P.SubjectItem("Auction expired: %s", "Auction expired: Small Spider Leg (59)")
+    Check("subject: the number after the name comes off, and is never used as a count",
+        plain == "Small Spider Leg" and extra == nil)
 
-    -- Saved before that: the name kept " (59)", and each read of the mail (as its attachments were
-    -- taken) counted its first attachment, so one mail made two rows with the same time.
-    local stacked = P.CleanLedger({ entries = {
-        { time = 7 * DAY, who = "M", kind = "expired", name = "Small Spider Leg (59)", count = 20, bid = 0, source = "mail" },
-        { time = 7 * DAY, who = "M", kind = "expired", name = "Small Spider Leg (59)", count = 1, bid = 0, source = "mail" },
-        { time = 8 * DAY, who = "M", kind = "cancelled", name = "Rod (2)", count = 1, bid = 0, source = "mail" },
-        { time = 8 * DAY, who = "M", kind = "sold", name = "Odd (3)", count = 1, bid = 5, source = "mail" } } })
-    Check("history: a returned stack saved with its size in the name is mended, one row per mail",
-        #stacked.entries == 3 and stacked.entries[1].name == "Small Spider Leg" and stacked.entries[1].count == 59
-        and stacked.entries[2].name == "Rod" and stacked.entries[2].count == 2)
-    Check("history: a sale's name (from its invoice, never a subject) is left as it is",
-        stacked.entries[3].name == "Odd (3)" and stacked.entries[3].count == 1)
+    local LIFE = P.MAIL_LIFE
+    local spider = P.CleanLedger({
+        entries = {
+            -- Saved before any fix: the name kept the number; the count is the mail's first stack.
+            { time = 7 * DAY, who = "M", kind = "expired", name = "Small Spider Leg (59)", count = 20, bid = 0,
+                source = "mail", estimated = true },
+            -- Saved by the wrong fix: the number became the count. The read mails still say what it was.
+            { time = 8 * DAY, who = "M", kind = "expired", name = "Small Spider Leg", count = 59, bid = 0,
+                source = "mail", estimated = true },
+            { time = 8 * DAY + 4, who = "M", kind = "expired", name = "Small Spider Leg", count = 59, bid = 0,
+                source = "mail", estimated = true },
+            -- A real count that happens to match, with no read mail behind it: left alone.
+            { time = 9 * DAY, who = "M", kind = "cancelled", name = "Rod", count = 2, bid = 0, source = "mail",
+                estimated = true },
+            { time = 9 * DAY, who = "M", kind = "sold", name = "Odd (3)", count = 1, bid = 5, source = "mail",
+                estimated = true },
+        },
+        seen = {
+            { who = "M", kind = "expired", name = "Small Spider Leg (59)", count = 1, bid = 0, expires = 8 * DAY + LIFE },
+            { who = "M", kind = "expired", name = "Small Spider Leg (59)", count = 20, bid = 0,
+                expires = 8 * DAY + 4 + LIFE },
+        },
+    })
+    local e = spider.entries
+    Check("history: an old row loses the number from its name and keeps its count", #e == 5
+        and e[1].name == "Small Spider Leg" and e[1].count == 20)
+    Check("history: rows the wrong fix set to that number get their counts back from the mails read",
+        e[2].count == 1 and e[3].count == 20 and e[2].name == "Small Spider Leg")
+    Check("history: a row with no read mail behind it, and a sale, are left as they are",
+        e[4].name == "Rod" and e[4].count == 2 and e[5].name == "Odd (3)")
+    Check("history: the read mails lose the number too, so the next read of one still matches",
+        spider.seen[1].name == "Small Spider Leg" and spider.seen[2].count == 20)
 
     local entries = {
         { time = 1, kind = "bought", name = "Rod", count = 2, bid = 1000 },

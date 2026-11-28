@@ -7,6 +7,7 @@ local _, ns = ...
 local C, ui, state, U, Chart, Scan, Tooltip, Buy, Sell, Purchase, Post, PC, History, Auctions, Settings, Window =
     ns.C, ns.ui, ns.state, ns.U, ns.Chart, ns.Scan, ns.Tooltip, ns.Buy, ns.Sell, ns.Purchase, ns.Post, ns.PC,
     ns.History, ns.Auctions, ns.Settings, ns.Window
+local Favorites = ns.Favorites
 
 local SELL_TAB = 3
 -- History and Settings are ours alone, like Market.
@@ -221,13 +222,18 @@ function Window.Build()
     clear:SetText("Clear")
     clear:SetScript("OnClick", Buy.ClearSearch)
 
+    -- Left of 70 clears the round portrait in the corner.
+    local favorites = Favorites.BuildSearchButton(ui.buyPanel)
+    favorites:SetPoint("LEFT", ui.frame, "TOPLEFT", 72, -41)
+    ui.buyPanel.favoritesButton = favorites
+
     ui.searchBox = CreateFrame("EditBox", nil, ui.buyPanel, "InputBoxTemplate")
     ui.searchBox:SetHeight(20)
-    -- Left of 70 clears the round portrait in the corner.
-    ui.searchBox:SetPoint("LEFT", ui.frame, "TOPLEFT", 72, -41)
+    -- InputBoxTemplate's left border sits 5 left of the box.
+    ui.searchBox:SetPoint("LEFT", favorites, "RIGHT", 10, 0)
     ui.searchBox:SetPoint("RIGHT", clear, "LEFT", -10, 0)
     ui.searchBox:SetAutoFocus(false)
-    ui.buyPanel.searchControls = { ui.searchBox, clear, button }
+    ui.buyPanel.searchControls = { ui.searchBox, clear, button, favorites }
     -- Enter searches; the recent-searches list under the box adds its keys (Buy.BuildRecent).
     Buy.BuildRecent()
 

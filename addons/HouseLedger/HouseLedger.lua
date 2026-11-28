@@ -18,6 +18,7 @@ local ADDON_NAME, ns = ...
 local C, ui, state, Price, U, Scan, Tooltip, Buy, Sell, Purchase, Post, PC, History, Auctions, Window = ns.C, ns.ui,
     ns.state, ns.Price, ns.U, ns.Scan, ns.Tooltip, ns.Buy, ns.Sell, ns.Purchase, ns.Post, ns.PC, ns.History,
     ns.Auctions, ns.Window
+local Favorites = ns.Favorites
 
 -- True while one refilter waits for the next frame, so a burst of item-info events filters once.
 local refilterPending = false
@@ -47,6 +48,8 @@ eventFrame:RegisterEvent("AUCTION_HOUSE_POST_ERROR")
 eventFrame:RegisterEvent("MAIL_INBOX_UPDATE")
 -- This character's auctions, asked by the Auctions tab or by Blizzard's own (read only).
 eventFrame:RegisterEvent("OWNED_AUCTIONS_UPDATED")
+-- Blizzard's favorites changed (our star or its own): redraw the stars.
+eventFrame:RegisterEvent("AUCTION_HOUSE_FAVORITES_UPDATED")
 
 -- The buy answers and the handler each one goes to; COMMODITY_PRICE_UPDATED also passes arg2.
 local PURCHASE_EVENTS = {
@@ -65,6 +68,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
         end
         HouseLedgerDB = Price.EnsureDB(HouseLedgerDB)
         Tooltip.Hook()
+        Favorites.Hook()
         -- Price Check works anywhere, so it is built even on a client without the auction house.
         PC.Build()
         if C_AuctionHouse == nil then
@@ -134,6 +138,11 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
 
     if event == "OWNED_AUCTIONS_UPDATED" then
         Auctions.OnOwnedUpdated()
+        return
+    end
+
+    if event == "AUCTION_HOUSE_FAVORITES_UPDATED" then
+        Favorites.Refresh()
         return
     end
 

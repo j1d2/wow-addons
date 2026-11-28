@@ -461,6 +461,19 @@ local function MigrateRowFromV1(row)
     row.history = nil
 end
 
+--- The saved copy of Blizzard's auction house favorites made safe: { [itemID] = true }.
+-- @param value the saved value, or anything
+-- @return the copy (a new table)
+function PriceLedger.CleanFavorites(value)
+    local favorites = {}
+    for itemID, on in pairs(type(value) == "table" and value or {}) do
+        if type(itemID) == "number" and on == true then
+            favorites[itemID] = true
+        end
+    end
+    return favorites
+end
+
 --- Makes the saved table usable and brings it up to DB_VERSION.
 -- Rows without `days` are migrated from version 1 (a file with no version or version 1). Every load brings
 -- each day to the current format (UpgradeDay: versions 2 and 3 to 4), which is safe to repeat.
@@ -505,6 +518,7 @@ function PriceLedger.EnsureDB(db)
     db.recentSearches = PriceLedger.CleanRecent(db.recentSearches)
     db.ledger = PriceLedger.CleanLedger(db.ledger)
     db.auctions = PriceLedger.CleanAuctions(db.auctions)
+    db.favorites = PriceLedger.CleanFavorites(db.favorites)
     PriceLedger.DAYS_KEPT = db.settings.historyDays or PriceLedger.HISTORY_CHOICES[1]
     if db.settings.chartView ~= nil and PriceLedger.ChartView(db) ~= db.settings.chartView then
         db.settings.chartView = nil
@@ -1779,6 +1793,19 @@ local function SortByMove(list, biggestRiseFirst)
     end)
 end
 
+--- Judges a saved row's last price against its own baseline window, as Stats does, adding up
+-- only that one window.
+-- @param row a saved item row with stats (HasStats)
+-- @param baseline a reused table; holds the baseline (typical, ...) afterwards
+-- @param base the baseline window's index
+-- @return the verdict (PriceLedger.Judge)
+local function JudgeSaved(row, baseline, base)
+    local latestKey, starts = WindowStarts(row.seen, WindowLengths())
+    AddUpWindows(row.days, latestKey, starts, base, base)
+    SetBaseline(baseline, row.unit, base)
+    return PriceLedger.Judge(baseline, row.unit)
+end
+
 --- The Market tab's three lists, from the items the house's last scan saw.
 -- Reads saved data only. Items missing from the last scan are left out.
 -- @param house a house table, or nil
@@ -1799,10 +1826,7 @@ function PriceLedger.Market(house)
     local baseline = {}
     for itemID, row in pairs(house.items) do
         if HasStats(row) and row.seen == house.scannedAt then
-            local latestKey, starts = WindowStarts(row.seen, WindowLengths())
-            AddUpWindows(row.days, latestKey, starts, base, base)
-            SetBaseline(baseline, row.unit, base)
-            local verdict = PriceLedger.Judge(baseline, row.unit)
+            local verdict = JudgeSaved(row, baseline, base)
             local listed = verdict.deal or verdict.trend == "down" or verdict.trend == "up"
             if listed then
                 local entry = {
@@ -1824,6 +1848,41 @@ function PriceLedger.Market(house)
     SortByMove(market.drops, false)
     SortByMove(market.rises, true)
     return market
+end
+
+--- The Market tab's Favorites view: every starred item this house has saved, by name, from
+-- saved scans only. An item missing from the last scan still shows, with its last price (seen
+-- says when); one the house never saved has nothing to show and is left out.
+-- @param house a saved house, or nil
+-- @param favorites the saved copy of Blizzard's stars, { [itemID] = true }
+-- @return list of entries { itemID, name, quality, unit, qty, seen, typical, trendPct, deal }
+function PriceLedger.FavoriteEntries(house, favorites)
+    local entries = {}
+    if type(house) ~= "table" or type(house.items) ~= "table" or type(favorites) ~= "table" then
+        return entries
+    end
+    local base = #PriceLedger.WINDOWS + 2
+    local baseline = {}
+    for itemID in pairs(favorites) do
+        local row = house.items[itemID]
+        if type(row) == "table" and type(row.unit) == "number" then
+            local entry = { itemID = itemID, name = row.name, quality = row.quality, unit = row.unit, qty = row.qty,
+                seen = row.seen }
+            if HasStats(row) then
+                local verdict = JudgeSaved(row, baseline, base)
+                entry.typical, entry.trendPct, entry.deal = baseline.typical, verdict.trendPct, verdict.deal
+            end
+            entries[#entries + 1] = entry
+        end
+    end
+    table.sort(entries, function(a, b)
+        local nameA, nameB = a.name or "", b.name or ""
+        if nameA ~= nameB then
+            return nameA < nameB
+        end
+        return a.itemID < b.itemID
+    end)
+    return entries
 end
 
 --- A house key as people read it: its side, "Horde|Realm" becomes "Horde", and a goblin
@@ -2325,44 +2384,50 @@ PriceLedger.MAIL_SAME_EXPIRY = 300
 -- A mail seen once is remembered this long past its expiry, so it is never counted twice.
 PriceLedger.MAIL_SEEN_GRACE = 86400
 
---- Splits a stack's size off a name from a mail subject: "Small Spider Leg (59)" -> the name
--- and 59. The game adds the size for a stack; a single item has none.
+--- Splits the number off the end of a name from a mail subject: "Small Spider Leg (59)" -> the
+-- name and 59. The goblin house's subjects end in one; it isn't the auction's count (two mails of
+-- 20 and 19 both said 59), so it is only dropped from the name.
 -- @param name the name as the subject gave it
--- @return the name, and the count or nil
-local function SplitStackSize(name)
-    local base, size = name:match("^(.-) %((%d+)%)$")
+-- @return the plain name, and the number or nil
+local function SplitSubjectNumber(name)
+    local base, number = name:match("^(.-) %((%d+)%)$")
     if base and base ~= "" then
-        return base, tonumber(size)
+        return base, tonumber(number)
     end
     return name, nil
 end
 
---- Mends returned stacks saved before SubjectItem split off the size: the name kept " (59)" and the
--- count was the mail's first attachment, read again (a new count, so a new row) as attachments were
--- taken. The size becomes the count, and rows of one mail (same who, kind, name and time, the time
--- coming from the mail's expiry) become one. Only expired and cancelled rows come from a subject.
--- @param entries the history's entries
--- @return the entries, mended
-local function MendReturnedStacks(entries)
-    local kept, mailRows = {}, {}
+--- Mends returned-auction rows saved with the subject's number: names saved with it lose it,
+-- and rows a wrong fix (99ebdc8) gave that number as their count get their own count back from
+-- the read mail behind them (same who and kind, its expiry 30 days after the row's estimated
+-- time, and that number in its name). The read mails lose the number too, so a later read of
+-- one still matches. Only expired and cancelled rows come from a subject; sales are untouched.
+-- @param entries the history's entries, changed in place
+-- @param seen the read mails, changed in place
+local function MendReturnedRows(entries, seen)
     for _, entry in ipairs(entries) do
-        local returned = entry.kind == "expired" or entry.kind == "cancelled"
-        local name, size = entry.name, nil
-        if returned then
-            name, size = SplitStackSize(entry.name)
-        end
-        if size == nil then
-            kept[#kept + 1] = entry
-        else
-            local key = table.concat({ tostring(entry.who), entry.kind, name, entry.time }, "\0")
-            if not mailRows[key] then
-                mailRows[key] = true
-                entry.name, entry.count = name, size
-                kept[#kept + 1] = entry
+        if entry.kind == "expired" or entry.kind == "cancelled" then
+            local name, number = SplitSubjectNumber(entry.name)
+            if number then
+                entry.name = name
+            else
+                for _, mail in ipairs(seen) do
+                    local mailName, mailNumber = SplitSubjectNumber(type(mail.name) == "string" and mail.name or "")
+                    if mailNumber == entry.count and mailName == entry.name and mail.who == entry.who
+                        and mail.kind == entry.kind and mail.expires - PriceLedger.MAIL_LIFE == entry.time
+                        and type(mail.count) == "number" then
+                        entry.count = mail.count
+                        break
+                    end
+                end
             end
         end
     end
-    return kept
+    for _, mail in ipairs(seen) do
+        if (mail.kind == "expired" or mail.kind == "cancelled") and type(mail.name) == "string" then
+            mail.name = SplitSubjectNumber(mail.name)
+        end
+    end
 end
 
 --- A saved history made safe: { entries = { ... }, seen = { ... } } with only well-formed
@@ -2380,7 +2445,6 @@ function PriceLedger.CleanLedger(ledger)
             entries[#entries + 1] = entry
         end
     end
-    entries = MendReturnedStacks(entries)
     while #entries > PriceLedger.LEDGER_KEPT do
         table.remove(entries, 1)
     end
@@ -2390,6 +2454,7 @@ function PriceLedger.CleanLedger(ledger)
             seen[#seen + 1] = mail
         end
     end
+    MendReturnedRows(entries, seen)
     -- Totals of the entries the list has dropped (past LEDGER_KEPT), for lifetime; kept when well
     -- formed. The "lifetime" field of the first version stored profits under the rule of its day, which
     -- went stale when the rule changed; it is dropped (the list's own entries count instead).
@@ -2618,12 +2683,11 @@ function PriceLedger.RecordMail(ledger, mails, now, who, realm)
 end
 
 --- The item in an auction mail's subject, from the game's subject format ("Auction expired: %s"),
--- or nil when the subject isn't one of those or the format is unknown. A returned stack's subject
--- ends in its size ("Small Spider Leg (59)"): that is the whole auction's count, where the mail's
--- first attachment holds only one stack of it.
+-- or nil when the subject isn't one of those or the format is unknown. A number after the name
+-- ("Small Spider Leg (59)", from the goblin house) is dropped: it isn't the count.
 -- @param format the game's format string, or nil
 -- @param subject the mail's subject
--- @return the item name (or nil), and the stack's size (nil for a single item)
+-- @return the item name, or nil
 function PriceLedger.SubjectItem(format, subject)
     if type(format) ~= "string" or type(subject) ~= "string" or not format:find("%s", 1, true) then
         return nil
@@ -2633,7 +2697,7 @@ function PriceLedger.SubjectItem(format, subject)
     if name == nil then
         return nil
     end
-    return SplitStackSize(name)
+    return (SplitSubjectNumber(name))
 end
 
 --- What a sale brought in: the buyer's money less the house's cut (the deposit only comes back).

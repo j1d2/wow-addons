@@ -97,6 +97,7 @@ function FrameMethods:GetHeight() return self.height end
 function FrameMethods:GetStringWidth() return #(self.text or "") * (world.charWidth or 0) end
 function FrameMethods:SetTextColor(r, g, b) self.color = { r, g, b } end
 function FrameMethods:SetAlpha(alpha) self.alpha = alpha end
+function FrameMethods:SetAtlas(atlas) self.atlas = atlas end
 function FrameMethods:SetTexture(texture) self.texture = texture end
 function FrameMethods:SetMinMaxValues(min, max) self.min, self.max = min, max end
 -- A dropdown keeps the menu generator it was given, as Blizzard's DropdownButton does.
@@ -181,6 +182,14 @@ end
 --   at load), noMoneyString (no GetMoneyString), npcSide (the auctioneer's
 --   faction, default "Alliance"), screenRight (UIParent's right edge,
 --   default 1400)
+--- Blizzard's favorites are kept by the whole item key, as the game keeps them: a gear item
+-- starred at one item level is not starred at another, or at the base key.
+-- @param key an item key
+-- @return the text key
+local function FavoriteKey(key)
+    return table.concat({ key.itemID, key.itemLevel or 0, key.itemSuffix or 0 }, ":")
+end
+
 local function Setup(opts)
     opts = opts or {}
     world = {
@@ -189,6 +198,8 @@ local function Setup(opts)
         timers = {},
         replicateCalls = 0,
         browseQueries = {},
+        favorites = {},
+        favoriteSearches = {},
         itemQueries = {},
         blizzardQueries = {},
         hooks = {},
@@ -461,6 +472,18 @@ local function Setup(opts)
                 "SellerBob", "SellerBob-TestRealm", 0, row.itemID, true
         end,
         IsThrottledMessageSystemReady = function() return world.throttleReady end,
+        -- Blizzard's favorites (world.favorites by FavoriteKey); each change and search is recorded.
+        FavoritesAreAvailable = function() return world.favoritesLoading ~= true end,
+        IsFavoriteItem = function(key) return world.favorites[FavoriteKey(key)] == true end,
+        SetFavoriteItem = function(key, on)
+            world.favoriteSets = (world.favoriteSets or 0) + 1
+            world.favorites[FavoriteKey(key)] = on or nil
+        end,
+        HasFavorites = function() return next(world.favorites) ~= nil end,
+        HasMaxFavorites = function() return world.favoritesFull == true end,
+        SearchForFavorites = function(sorts)
+            world.favoriteSearches[#world.favoriteSearches + 1] = sorts
+        end,
         -- The player's own auctions (world.owned); each ask is recorded.
         QueryOwnedAuctions = function(sorts)
             world.ownedQueries = (world.ownedQueries or 0) + 1
@@ -2183,7 +2206,8 @@ do
     for index, choice in ipairs(MenuChoices(panel.marketDropdown)) do
         views[index] = choice.text
     end
-    Check("the view dropdown lists the three views", table.concat(views, ",") == "Deals,Biggest drops,Biggest rises")
+    Check("the view dropdown lists the four views", table.concat(views, ",")
+        == "Deals,Biggest drops,Biggest rises,Favorites")
     Check("a deal row shows the saved name, last-scan price and the deal star",
         rows[1].nameText.text == "Cheap Today" and rows[1].priceText.text == "<money 50>"
         and rows[1].trendText.text:find(HouseLedgerPrice.DEAL_ICON, 1, true) ~= nil and not rows[2].shown)
@@ -4034,26 +4058,28 @@ do
         and entries[3].kind == "sold" and entries[3].count == 40 and entries[3].cut == 50)
     Fire("MAIL_INBOX_UPDATE")
     Check("history: looking at the mailbox again adds nothing", #entries == 3)
-    -- In game a returned stack of 59 came back as several stacks; its subject gave the size, and
-    -- taking some of them changed the first attachment's count between reads.
-    world.mail[#world.mail + 1] = { header = Header("Auction expired: Small Spider Leg (59)", 30, 20,
-        "|Hitem:1476|h[Small Spider Leg]|h") }
+    -- In game a goblin-house return's subject ended in a number that wasn't its count, and a mail
+    -- read before its attachment loaded counted 1.
+    world.mail[#world.mail + 1] = { header = Header("Auction expired: Small Spider Leg (59)", 30, nil, nil) }
     Fire("MAIL_INBOX_UPDATE")
-    world.mail[#world.mail].header = Header("Auction expired: Small Spider Leg (59)", 30, 1,
-        "|Hitem:1476|h[Small Spider Leg]|h")
-    Fire("MAIL_INBOX_UPDATE")
-    local spider = 0
-    for _, entry in ipairs(entries) do
-        if entry.itemID == 1476 then
-            spider = spider + 1
-            Check("history: a returned stack has the plain name and the whole count",
-                entry.name == "Small Spider Leg" and entry.count == 59)
+    local function Spider()
+        local found = {}
+        for _, entry in ipairs(entries) do
+            if entry.name:find("Spider", 1, true) then
+                found[#found + 1] = entry
+            end
         end
+        return found
     end
-    Check("history: one row for that mail, however many of its stacks were taken", spider == 1)
+    Check("history: a returned mail whose attachment hasn't loaded waits", #Spider() == 0)
+    world.mail[#world.mail].header = Header("Auction expired: Small Spider Leg (59)", 30, 19,
+        "|Hitem:5465|h[Small Spider Leg]|h")
+    Fire("MAIL_INBOX_UPDATE")
+    Check("history: then it counts its stack, under the item's plain name", #Spider() == 1
+        and Spider()[1].name == "Small Spider Leg" and Spider()[1].count == 19 and Spider()[1].itemID == 5465)
     table.remove(world.mail)
     for index = #entries, 1, -1 do
-        if entries[index].itemID == 1476 then
+        if entries[index].itemID == 5465 then
             table.remove(entries, index)
         end
     end
@@ -4727,6 +4753,189 @@ do
     tab:GetScript("OnClick")(tab)
     local inset = frame.Inset.points[#frame.Inset.points]
     Check("settings: the dark box reaches down like History's, with no empty band under it", inset[5] == 88)
+end
+
+-- ---------------------------------------------------------------------
+-- Favorites: Blizzard's own star, from our rows too
+-- ---------------------------------------------------------------------
+
+do
+    Setup()
+    Load()
+    OpenHouse()
+    world.throttleReady = true
+    world.browseResults = BrowseResults(10, 12)
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    local rows = ResultRows()
+    local star = rows[1].star
+    Check("favorites: each row has a faint empty star at its left", star.shown
+        and star.texture.atlas == "auctionhouse-icon-favorite-off" and star.texture.alpha < 1)
+    Press(star)
+    Check("favorites: a star click stars it in Blizzard's favorites, by the row's own key",
+        world.favorites["10:0:0"] == true and world.favoriteSets == 1)
+    Check("favorites: the saved copy follows (through the hook on Blizzard's call)", HouseLedgerDB.favorites[10] == true)
+    Check("favorites: the star lights up", rows[1].star.texture.atlas == "auctionhouse-icon-favorite"
+        and rows[1].star.texture.alpha == 1)
+    Check("favorites: a star click sends no search", #world.browseQueries == 0 and #world.favoriteSearches == 0)
+
+    -- Blizzard's own star calls the same function: the copy and our stars follow it.
+    AsBlizzard(function() C_AuctionHouse.SetFavoriteItem({ itemID = 11, itemLevel = 0, itemSuffix = 0 }, true) end)
+    Fire("AUCTION_HOUSE_FAVORITES_UPDATED")
+    Check("favorites: Blizzard's own star shows here too", HouseLedgerDB.favorites[11] == true
+        and ResultRows()[2].star.texture.atlas == "auctionhouse-icon-favorite")
+    Press(ResultRows()[2].star)
+    Check("favorites: and our star takes it off again, in both", world.favorites["11:0:0"] == nil
+        and HouseLedgerDB.favorites[11] == nil)
+
+    world.favoritesFull = true
+    local sets = world.favoriteSets
+    Press(ResultRows()[3].star)
+    Check("favorites: at Blizzard's limit, a new star isn't sent, and the line says why",
+        world.favoriteSets == sets and StatusLine():find("full", 1, true) ~= nil)
+    Press(ResultRows()[1].star)
+    Check("favorites: at the limit, taking one off still works", world.favorites["10:0:0"] == nil)
+    world.favoritesFull = false
+    Press(ResultRows()[1].star)
+
+    world.favoritesLoading = true
+    sets = world.favoriteSets
+    Press(ResultRows()[3].star)
+    Check("favorites: before the house has loaded them, a click waits", world.favoriteSets == sets
+        and StatusLine():find("hasn't loaded", 1, true) ~= nil)
+    world.favoritesLoading = false
+
+    -- The star button left of the search box: Blizzard's favorites search, one per click.
+    local button = MainFrame().buyPanel.favoritesButton
+    world.throttleReady = false
+    Press(button)
+    Check("favorites search: a busy house isn't asked", #world.favoriteSearches == 0
+        and StatusLine():find("busy", 1, true) ~= nil)
+    world.throttleReady = true
+    Press(button)
+    Check("favorites search: one click, one search, sorted by price", #world.favoriteSearches == 1
+        and world.favoriteSearches[1][1].sortOrder ~= nil and StatusLine() == "Searching your favorites...")
+
+    -- Stars set before HouseLedgerDB kept a copy are learned from results (Blizzard searches the
+    -- favorites each time its window opens).
+    world.favorites["12:0:0"] = true
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Check("favorites: results teach the copy stars it didn't know", HouseLedgerDB.favorites[12] == true)
+
+    -- A seller's listings are rows too, but not items to star.
+    local row = ResultRows()[1]
+    row:GetScript("OnClick")(row)
+    world.commodities = { [10] = true }
+    Press(MainFrame().buyPanel.listingsButton)
+    world.commodityResults = { { itemID = 10, unitPrice = 50, quantity = 3, containsOwnerItem = false } }
+    Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 10)
+    Check("favorites: listing rows have no star", not ResultRows()[1].star.shown)
+
+    Click("Back")
+    -- The hover says what the star is, and that Blizzard's list is full when it is.
+    local lines = {}
+    _G.GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+    local lit, empty
+    for _, each in ipairs(ResultRows()) do
+        if each.star.shown and each.star.texture.atlas == "auctionhouse-icon-favorite" then
+            lit = lit or each.star
+        elseif each.star.shown then
+            empty = empty or each.star
+        end
+    end
+    lit:GetScript("OnEnter")(lit)
+    Check("favorites: a lit star's hover says it is one, shared with Blizzard's window", lines[1] == "Favorite"
+        and lines[2]:find("both windows", 1, true) ~= nil)
+    lit:GetScript("OnLeave")(lit)
+    lines = {}
+    world.favoritesFull = true
+    empty:GetScript("OnEnter")(empty)
+    Check("favorites: an empty star's hover offers it, and says when the list is full",
+        lines[1] == "Make it a favorite" and #lines == 3)
+    world.favoritesFull = false
+    lines = {}
+    local search = MainFrame().buyPanel.favoritesButton
+    search:GetScript("OnEnter")(search)
+    Check("favorites search: the button's hover says what one click does", lines[1] == "Search your favorites")
+    search:GetScript("OnLeave")(search)
+    _G.GameTooltip.AddLine = nil
+    -- A hidden star (no item) does nothing if clicked.
+    sets = world.favoriteSets
+    local hidden = ResultRows()[#ResultRows()].star
+    hidden.itemKey = nil
+    Press(hidden)
+    Check("favorites: a star with no item sends nothing", world.favoriteSets == sets)
+
+    sets = world.favoriteSets
+    local starKey = ResultRows()[1].star.itemKey
+    CloseHouse()
+    _G.HouseLedgerFrame.shown = true -- the stars are still drawn; only the house closed
+    Press(ResultRows()[1].star)
+    Check("favorites: with the house closed, a star click sends nothing and says why",
+        starKey ~= nil and world.favoriteSets == sets and StatusLine():find("Open the auction house", 1, true) ~= nil)
+    -- Closed, results (Blizzard's window can't send any) teach nothing; a hidden window isn't redrawn.
+    world.favorites["13:0:0"] = true
+    world.browseResults = BrowseResults(13, 13)
+    Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Check("favorites: with the house closed, results teach the copy nothing", HouseLedgerDB.favorites[13] == nil)
+    _G.HouseLedgerFrame.shown = false
+    Fire("AUCTION_HOUSE_FAVORITES_UPDATED")
+    Check("favorites: a hidden window isn't redrawn", not _G.HouseLedgerFrame.shown)
+    -- The hook skips a key without a numeric item ID.
+    C_AuctionHouse.SetFavoriteItem({ itemID = "odd" }, true)
+    Check("favorites: a key without an item ID isn't saved", HouseLedgerDB.favorites.odd == nil)
+end
+
+do
+    -- With no favorites, the search button says how to add one; nothing is sent.
+    Setup()
+    Load()
+    OpenHouse()
+    world.throttleReady = true
+    Press(MainFrame().buyPanel.favoritesButton)
+    Check("favorites search: none yet says how to add one", #world.favoriteSearches == 0
+        and StatusLine():find("Click the star", 1, true) ~= nil)
+    CloseHouse()
+    Press(MainFrame().buyPanel.favoritesButton)
+    Check("favorites search: a closed house isn't asked", #world.favoriteSearches == 0
+        and StatusLine() == "Open the auction house first.")
+end
+
+do
+    -- Market's Favorites view and Price Check: from the saved copy and saved scans, sending nothing.
+    Setup()
+    Load()
+    SaveDailyHistory(7, 2589)
+    SaveDailyHistory(7, 4306)
+    HouseLedgerDB.favorites[2589] = true
+    OpenHouse()
+    world.throttleReady = true
+    Click("Market")
+    local panel = MainFrame().buyPanel
+    Pick(panel.marketDropdown, "Favorites")
+    local shown = {}
+    for _, row in ipairs(ResultRows()) do
+        if row.shown then
+            shown[#shown + 1] = row.nameText.text
+        end
+    end
+    Check("favorites view: the starred items with saved prices", #shown == 1 and shown[1]:find("2589", 1, true) ~= nil)
+    Check("favorites view: sends nothing", #world.browseQueries == 0 and #world.favoriteSearches == 0)
+    -- A Market row's key is the item's base key: a commodity's star matches Blizzard's.
+    world.favorites["2589:0:0"] = true
+    Fire("AUCTION_HOUSE_FAVORITES_UPDATED")
+    Check("favorites view: a starred commodity's star is lit", ResultRows()[1].star.texture.atlas
+        == "auctionhouse-icon-favorite")
+    Press(ResultRows()[1].star)
+    Check("favorites view: unstarring it there takes it out of the view", world.favorites["2589:0:0"] == nil
+        and not ResultRows()[1].shown and StatusLine():find("No favorites yet", 1, true) ~= nil)
+
+    CloseHouse()
+    HouseLedgerDB.favorites[4306] = true
+    HouseLedgerDB.houses["Alliance|TestRealm"].items[4306].name = "Mithril Bar"
+    _G.SlashCmdList.HOUSELEDGERPC("mithril")
+    local pcRows = _G.HouseLedgerPriceCheck.rows
+    Check("Price Check: a favorite has Blizzard's star before its name, away from the house",
+        pcRows[1].nameText.text:find("auctionhouse-icon-favorite", 1, true) ~= nil)
 end
 
 if failed > 0 then

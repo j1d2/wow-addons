@@ -7,8 +7,8 @@ item looks, font-string cells).
 local _, ns = ...
 ns.C, ns.ui, ns.state = {}, {}, {}
 -- One table per file, made here so any file can name another's before it loads.
-for _, name in ipairs({ "U", "Chart", "Scan", "Tooltip", "Buy", "Sell", "Purchase", "Post", "PC", "History", "Auctions",
-    "Settings", "Window" }) do
+for _, name in ipairs({ "U", "Chart", "Scan", "Tooltip", "Buy", "Favorites", "Sell", "Purchase", "Post", "PC", "History",
+    "Auctions", "Settings", "Window" }) do
     ns[name] = {}
 end
 local C, ui, state, Price, U = ns.C, ns.ui, ns.state, ns.Price, ns.U
@@ -67,6 +67,9 @@ C.HEADER_LABELS = { name = "Item", ilvl = "ilvl", price = "Price", avail = "Avai
 C.SORT_FIRST_ASCENDING = { name = true, ilvl = false, price = true, avail = false, typical = true, trend = true }
 C.SORT_KEYS = { "name", "ilvl", "price", "avail", "typical", "trend" }
 C.ICON_SIZE = 16
+-- Buy and Market rows: a favorite star at the left edge, then the item's icon.
+C.STAR_SIZE = 14
+C.ROW_ICON_LEFT = 2 + C.STAR_SIZE + 2
 -- Shown until the game has loaded an item's icon.
 C.QUESTION_MARK_ICON = 134400
 C.PORTRAIT_ICON = "Interface\\Icons\\INV_Misc_Coin_02"
@@ -80,6 +83,8 @@ C.MARKET_VIEWS = {
         empty = "No deals at your last scan. A deal needs %d scans of an item." },
     { key = "drops", title = "Biggest drops", noun = "drops", empty = "No prices went down at your last scan." },
     { key = "rises", title = "Biggest rises", noun = "rises", empty = "No prices went up at your last scan." },
+    { key = "favorites", title = "Favorites", noun = "favorites",
+        empty = "No favorites yet. Click the star at the left of a row to add one." },
 }
 C.BUY_HELP = "Type an item name. One click sends one search."
 -- Shown large in the middle of the empty Buy list.

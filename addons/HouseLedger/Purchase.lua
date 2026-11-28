@@ -19,6 +19,7 @@ is checked against the buy started here (`buy`), and the quote is dropped
 local _, ns = ...
 local C, ui, state, Price, U, Buy, Purchase, History = ns.C, ns.ui, ns.state, ns.Price, ns.U, ns.Buy,
     ns.Purchase, ns.History
+local Favorites = ns.Favorites
 
 -- The sorts Blizzard's own buy window sends: stackables by price; gear by buyout, then bid, so the
 -- first page of a big list holds the cheapest buyouts.
@@ -197,6 +198,8 @@ function Purchase.Render()
         local row = ui.rows[index]
         local entry = listing.rows[listing.offset + index]
         row.result, row.listing = nil, entry
+        -- A listing is one seller's copy, not an item to star.
+        Favorites.ShowStar(row, nil)
         if entry then
             row.listingKey = listing.readKey
             row.icon:SetTexture(icon)

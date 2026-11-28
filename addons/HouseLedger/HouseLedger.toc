@@ -15,6 +15,7 @@ Chart.lua
 Tooltip.lua
 Scan.lua
 Buy.lua
+Favorites.lua
 Sell.lua
 Purchase.lua
 Post.lua

@@ -199,6 +199,27 @@ run_check policy
 if [[ $status -eq 0 ]]; then rc=0; else rc=1; fi
 check "policy: a post in Post.lua with a reviewed note passes" "$rc"
 
+# Blizzard's favorites change only in Favorites.lua, on the player's star click, with a reviewed note.
+good_addon
+printf 'local function Go()\n    %s -- reviewed: the star click\nend\n' 'C_AuctionHouse.SetFavoriteItem(key, true)' \
+    >>"$ROOT/addons/Demo/Demo.lua"
+run_check policy
+if [[ $status -eq 1 && "$out" == *"Demo.lua:5: changes favorites with 'C_AuctionHouse.SetFavoriteItem' outside Favorites.lua"* ]]; then rc=0; else rc=1; fi
+check "policy: 'C_AuctionHouse.SetFavoriteItem' outside Favorites.lua is caught" "$rc"
+
+good_addon
+printf 'local function Go()\n    %s\nend\n' 'C_AuctionHouse.SetFavoriteItem(key, true)' >"$ROOT/addons/Demo/Favorites.lua"
+run_check policy
+if [[ $status -eq 1 && "$out" == *"Favorites.lua:2: uses 'C_AuctionHouse.SetFavoriteItem', which needs a '-- reviewed: <why>' note"* ]]; then rc=0; else rc=1; fi
+check "policy: a favorite change in Favorites.lua still needs a reviewed note" "$rc"
+
+good_addon
+printf 'local function Go()\n    %s\nend\n' 'C_AuctionHouse.SetFavoriteItem(key, true) -- reviewed: the star click' \
+    >"$ROOT/addons/Demo/Favorites.lua"
+run_check policy
+if [[ $status -eq 0 ]]; then rc=0; else rc=1; fi
+check "policy: a favorite change in Favorites.lua with a reviewed note passes" "$rc"
+
 good_addon
 printf 'local function Go()\n    %s\nend\n' 'C_AuctionHouse.PlaceBid(id, 1)' >"$ROOT/addons/Demo/Purchase.lua"
 run_check policy

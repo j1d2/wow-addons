@@ -86,6 +86,7 @@ HouseLedger loads in this order:
 | `Tooltip.lua` | Saved prices on item tooltips (`ns.Tooltip`). |
 | `Scan.lua` | The full scan and its 15-minute wait (`ns.Scan`). |
 | `Buy.lua` | The Buy and Market tabs: list, headings, filters, details, the browse search (`ns.Buy`). |
+| `Favorites.lua` | Blizzard's auction house favorites: the row stars and the favorites search button, the only `SetFavoriteItem` call, and a saved copy (`HouseLedgerDB.favorites`) kept by a `hooksecurefunc` on it (`ns.Favorites`). |
 | `Sell.lua` | The Sell tab (`ns.Sell`). |
 | `Purchase.lua` | Buying from Buy and Market: the picked row's Buy (one item search), the listings, Buy and Confirm (`ns.Purchase`). Settings `confirmItemBuys`/`confirmStackBuys` (default on) skip Confirm: gear buys on Buy, a stackable confirms on a quote not above the listings. The only file the `policy` check lets buy. |
 | `Post.lua` | Posting from the Sell tab (`ns.Post`): price, how many, how long, warnings, Confirm, Post. The only file the `policy` check lets post. |
