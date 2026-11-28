@@ -32,6 +32,9 @@ C.FRAME_WIDTH_MIN = 440
 -- five lines of PriceLedger.WindowLines), then two status lines.
 C.STATUS_HEIGHT = 48
 C.DETAIL_LINES = 5
+-- With 30 or 60 days of history kept, a 30-day line joins them (PriceLedger.WindowCount): Buy and
+-- Price Check build this many lines and show the ones in use (Window.ApplyBuyLayout).
+C.DETAIL_LINES_MAX = C.DETAIL_LINES + 1
 C.DETAIL_LINE_HEIGHT = 15
 -- Where a details line's price starts, from the window's left edge (Buy and Price Check).
 C.DETAIL_VALUE_LEFT = 180
@@ -56,6 +59,11 @@ C.FILTER_HEIGHT = 26
 -- (538 - 60 - 26 - 148 - 26) / 18 = 15 rows.
 C.VISIBLE_ROWS = math.floor((C.HOUSE_HEIGHT - C.LIST_TOP - C.FILTER_HEIGHT - C.LIST_BOTTOM - C.HEADER_HEIGHT) / C.ROW_HEIGHT)
 C.WHEEL_STEP = 3
+-- The Buy and Market layout in use (Window.ApplyBuyLayout): with the 30-day line its details
+-- block is one line taller and the list one row shorter. Sell and History keep the constants.
+state.buyListBottom = C.LIST_BOTTOM
+state.buyChartHeight = C.DETAIL_CHART_HEIGHT
+state.visibleRows = C.VISIBLE_ROWS
 -- Room kept at a list's right edge for its scroll bar (Blizzard's MinimalScrollBar is 8 wide),
 -- whether or not the bar shows, so the columns never jump.
 C.SCROLL_GUTTER = 14

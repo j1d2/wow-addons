@@ -75,6 +75,8 @@ PriceLedger.CHART_FIT_MIN_POINTS = 5
 PriceLedger.ROBUST_SPREAD_SCALE = 1.4826
 -- Stats windows, in days back from the latest scan's day, that day included.
 PriceLedger.WINDOWS = { 1, 3, 7, 14 }
+-- With at least this much history kept (Settings: 30 or 60 days), a 30-day window follows them.
+PriceLedger.LONG_WINDOW = 30
 -- Trend and deal compare the latest price with the average of the
 -- earlier scans in this window. The latest scan is left out.
 PriceLedger.BASELINE_DAYS = 7
@@ -1194,26 +1196,37 @@ local windowLengths = {}
 -- every item it saw, so Market and the tooltips reuse these instead of formatting dates per item.
 local windowStarts, latestKeyFor, startsFor = {}, nil, nil
 
+--- The 30-day window's length when enough history is kept, or nil.
+-- @return LONG_WINDOW or nil
+local function LongWindow()
+    if PriceLedger.DAYS_KEPT >= PriceLedger.LONG_WINDOW then
+        return PriceLedger.LONG_WINDOW
+    end
+    return nil
+end
+
 --- True when windowLengths still matches the settings, compared length by length, so a window
 -- changed in place counts too.
 -- @param windows PriceLedger.WINDOWS
 -- @return true or false
 local function LengthsCurrent(windows)
-    local count = #windows
+    local long = LongWindow()
+    local count = #windows + (long and 1 or 0)
     if #windowLengths ~= count + 2 or windowLengths[count + 1] ~= PriceLedger.DAYS_KEPT
         or windowLengths[count + 2] ~= PriceLedger.BASELINE_DAYS then
         return false
     end
-    for index = 1, count do
+    for index = 1, #windows do
         if windowLengths[index] ~= windows[index] then
             return false
         end
     end
-    return true
+    return long == nil or windowLengths[count] == long
 end
 
---- The window lengths for the current settings.
--- @return the list of lengths, with the widest at #WINDOWS + 1 and the baseline at #WINDOWS + 2
+--- The window lengths for the current settings: the WINDOWS (then the 30-day one when that much
+-- history is kept), the widest (DAYS_KEPT) and the baseline.
+-- @return the list of lengths; the shown windows are the first #list - 2
 local function WindowLengths()
     local windows = PriceLedger.WINDOWS
     if not LengthsCurrent(windows) then
@@ -1221,12 +1234,19 @@ local function WindowLengths()
         for index, length in ipairs(windows) do
             windowLengths[index] = length
         end
-        windowLengths[#windows + 1] = PriceLedger.DAYS_KEPT
-        windowLengths[#windows + 2] = PriceLedger.BASELINE_DAYS
+        windowLengths[#windowLengths + 1] = LongWindow()
+        windowLengths[#windowLengths + 1] = PriceLedger.DAYS_KEPT
+        windowLengths[#windowLengths + 1] = PriceLedger.BASELINE_DAYS
         -- New lengths need new first days.
         startsFor = nil
     end
     return windowLengths
+end
+
+--- How many price windows the details and tooltips show: 4, or 5 with the 30-day one.
+-- @return the count
+function PriceLedger.WindowCount()
+    return #WindowLengths() - 2
 end
 
 --- The day key of a scan time and the first day key of each window back from it.
@@ -1324,7 +1344,7 @@ function PriceLedger.Stats(row)
 
     local lengths = WindowLengths()
     local latestKey, starts = WindowStarts(row.seen, lengths)
-    local windowCount = #PriceLedger.WINDOWS
+    local windowCount = #lengths - 2
     AddUpWindows(row.days, latestKey, starts, 1, windowCount + 2)
 
     local stats = { unit = row.unit, seen = row.seen, windows = {} }
@@ -1829,7 +1849,7 @@ function PriceLedger.Market(house)
     market.scannedAt = house.scannedAt
     -- Only the baseline window matters here, so this adds up that one window and judges the
     -- price, the same way Stats does, without building the other windows.
-    local base = #PriceLedger.WINDOWS + 2
+    local base = #WindowLengths()
     local baseline = {}
     for itemID, row in pairs(house.items) do
         if HasStats(row) and row.seen == house.scannedAt then
@@ -1868,7 +1888,7 @@ function PriceLedger.FavoriteEntries(house, favorites)
     if type(house) ~= "table" or type(house.items) ~= "table" or type(favorites) ~= "table" then
         return entries
     end
-    local base = #PriceLedger.WINDOWS + 2
+    local base = #WindowLengths()
     local baseline = {}
     for itemID in pairs(favorites) do
         local row = house.items[itemID]

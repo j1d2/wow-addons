@@ -5,6 +5,15 @@ The Settings tab: checkboxes from PriceLedger.SETTINGS and the history length dr
 local _, ns = ...
 local C, ui, Price, U, PC, Settings = ns.C, ns.ui, ns.Price, ns.U, ns.PC, ns.Settings
 
+--- Lays out every screen with price lines for the history kept (the 30-day line comes and goes).
+function Settings.ApplyHistoryLayout()
+    ns.Window.ApplyBuyLayout()
+    ns.Sell.ApplyLayout()
+    if ui.priceCheck then
+        PC.ApplyLayout()
+    end
+end
+
 --- Makes the Settings tab: one checkbox per PriceLedger.SETTINGS entry, saved in
 -- HouseLedgerDB.settings as soon as it is clicked. Nothing is sent.
 function Settings.BuildPanel()
@@ -44,6 +53,8 @@ function Settings.BuildPanel()
                 return Price.DAYS_KEPT == picked
             end, function(picked)
                 Price.SetHistoryDays(HouseLedgerDB, picked)
+                -- 30 or 60 days add a 30-day line: Buy, Sell and Price Check make room for it.
+                Settings.ApplyHistoryLayout()
             end, days)
         end
     end)

@@ -8,6 +8,7 @@ local C, ui, state, U, Chart, Scan, Tooltip, Buy, Sell, Purchase, Post, PC, Hist
     ns.C, ns.ui, ns.state, ns.U, ns.Chart, ns.Scan, ns.Tooltip, ns.Buy, ns.Sell, ns.Purchase, ns.Post, ns.PC,
     ns.History, ns.Auctions, ns.Settings, ns.Window
 local Favorites = ns.Favorites
+local Price = ns.Price
 
 local SELL_TAB = 3
 -- History and Settings are ours alone, like Market.
@@ -72,7 +73,8 @@ local function SelectTab(id)
     local inset = ui.frame.Inset
     if type(inset) == "table" then
         local tall = shown == ui.auctionsPanel or shown == ui.settingsPanel
-        inset:SetPoint("BOTTOMRIGHT", ui.frame, "BOTTOMRIGHT", -6, tall and History.INSET_BOTTOM or C.LIST_BOTTOM)
+        local bottom = shown == ui.buyPanel and state.buyListBottom or C.LIST_BOTTOM
+        inset:SetPoint("BOTTOMRIGHT", ui.frame, "BOTTOMRIGHT", -6, tall and History.INSET_BOTTOM or bottom)
     end
     if shown == ui.historyPanel then
         History.Render()
@@ -82,6 +84,49 @@ local function SelectTab(id)
         if (id == C.MARKET_TAB) ~= (ui.buyPanel.marketMode == true) then
             Buy.SetMarketMode(id == C.MARKET_TAB)
         end
+    end
+end
+
+--- Lays out Buy and Market for the history kept: with the 30-day line (30 or 60 days kept) the
+-- details block is one line taller and the list one row shorter, as the window's height follows
+-- Blizzard's. Runs when the window is built and when the history length changes. Sell and History
+-- keep their own layout.
+function Window.ApplyBuyLayout()
+    local lines = Price.WindowCount() + 1 -- the windows, then std dev
+    local detailHeight = (lines + 1) * C.DETAIL_LINE_HEIGHT + 10
+    state.buyListBottom = C.STATUS_HEIGHT + detailHeight
+    state.buyChartHeight = detailHeight - 2 * C.DETAIL_CHART_MARGIN
+    state.visibleRows = math.min(C.VISIBLE_ROWS, math.floor((C.HOUSE_HEIGHT - C.LIST_TOP - C.FILTER_HEIGHT
+        - state.buyListBottom - C.HEADER_HEIGHT) / C.ROW_HEIGHT))
+    local panel = ui.buyPanel
+    if panel == nil or panel.list == nil then
+        return
+    end
+    panel.list:SetPoint("BOTTOMRIGHT", ui.frame, "BOTTOMRIGHT", -10 - C.SCROLL_GUTTER, state.buyListBottom + 2)
+    for index = state.visibleRows + 1, #ui.rows do
+        ui.rows[index]:Hide()
+    end
+    panel.detailTitle:ClearAllPoints()
+    panel.detailTitle:SetPoint("TOPLEFT", ui.frame, "BOTTOMLEFT", 16, state.buyListBottom - 6)
+    panel.detailTitle:SetPoint("RIGHT", ui.frame, "RIGHT", -16, 0)
+    panel.detailLines = {}
+    for index, line in ipairs(panel.allDetailLines) do
+        local y = state.buyListBottom - 6 - index * C.DETAIL_LINE_HEIGHT
+        line.left:ClearAllPoints()
+        line.left:SetPoint("TOPLEFT", ui.frame, "BOTTOMLEFT", 24, y)
+        line.right:ClearAllPoints()
+        line.right:SetPoint("TOPLEFT", ui.frame, "BOTTOMLEFT", C.DETAIL_VALUE_LEFT, y)
+        line.right:SetPoint("RIGHT", ui.frame, "RIGHT", -16, 0)
+        local used = index <= lines
+        line.left:SetShown(used)
+        line.right:SetShown(used)
+        if used then
+            panel.detailLines[index] = line
+        end
+    end
+    local inset = ui.frame.Inset
+    if type(inset) == "table" and panel:IsShown() then
+        inset:SetPoint("BOTTOMRIGHT", ui.frame, "BOTTOMRIGHT", -6, state.buyListBottom)
     end
 end
 
@@ -276,6 +321,7 @@ function Window.Build()
     local list = CreateFrame("Frame", nil, ui.buyPanel)
     list:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 8, -C.LIST_TOP - 2 - C.FILTER_HEIGHT)
     list:SetPoint("BOTTOMRIGHT", ui.frame, "BOTTOMRIGHT", -10 - C.SCROLL_GUTTER, C.LIST_BOTTOM + 2)
+    ui.buyPanel.list = list
     list:EnableMouseWheel(true)
     list:SetScript("OnMouseWheel", function(_, delta)
         Buy.Scroll(-delta * C.WHEEL_STEP)
@@ -342,17 +388,15 @@ function Window.Build()
     ui.buyPanel.detailTitle = U.Cell(ui.buyPanel, "GameFontNormal", "LEFT")
     ui.buyPanel.detailTitle:SetPoint("TOPLEFT", ui.frame, "BOTTOMLEFT", 16, C.LIST_BOTTOM - 6)
     ui.buyPanel.detailTitle:SetPoint("RIGHT", ui.frame, "RIGHT", -16, 0)
-    ui.buyPanel.detailLines = {}
-    for index = 1, C.DETAIL_LINES do
-        local y = C.LIST_BOTTOM - 6 - index * C.DETAIL_LINE_HEIGHT
+    -- Placed by Window.ApplyBuyLayout: five lines, or six with the 30-day one.
+    ui.buyPanel.allDetailLines = {}
+    for index = 1, C.DETAIL_LINES_MAX do
         local left = U.Cell(ui.buyPanel, "GameFontHighlightSmall", "LEFT")
-        left:SetPoint("TOPLEFT", ui.frame, "BOTTOMLEFT", 24, y)
         left:SetWidth(150)
         local right = U.Cell(ui.buyPanel, "GameFontHighlightSmall", "LEFT")
-        right:SetPoint("TOPLEFT", ui.frame, "BOTTOMLEFT", C.DETAIL_VALUE_LEFT, y)
-        right:SetPoint("RIGHT", ui.frame, "RIGHT", -16, 0)
-        ui.buyPanel.detailLines[index] = { left = left, right = right }
+        ui.buyPanel.allDetailLines[index] = { left = left, right = right }
     end
+    Window.ApplyBuyLayout()
     Buy.ClearDetails()
 
     Sell.BuildPanel()

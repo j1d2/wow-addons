@@ -193,8 +193,8 @@ end
 function Purchase.Render()
     local _, icon = U.ItemLook(listing.readKey)
     local stats = ListingStats()
-    U.SetScrollBar(ui.buyPanel.scrollBar, listing.offset, C.VISIBLE_ROWS, #listing.rows)
-    for index = 1, C.VISIBLE_ROWS do
+    U.SetScrollBar(ui.buyPanel.scrollBar, listing.offset, state.visibleRows, #listing.rows)
+    for index = 1, state.visibleRows do
         local row = ui.rows[index]
         local entry = listing.rows[listing.offset + index]
         row.result, row.listing = nil, entry
@@ -231,7 +231,7 @@ end
 --- Mouse wheel over the listings.
 -- @param rowsDown rows to move; negative moves up. Clamped to the list.
 function Purchase.Scroll(rowsDown)
-    local maxOffset = math.max(0, #listing.rows - C.VISIBLE_ROWS)
+    local maxOffset = math.max(0, #listing.rows - state.visibleRows)
     local offset = math.min(maxOffset, math.max(0, listing.offset + rowsDown))
     if offset ~= listing.offset then
         listing.offset = offset
@@ -399,7 +399,7 @@ end
 local function TakeListings(raw, complete)
     listing.rows, listing.ownCount = Price.BuyRows(raw)
     listing.complete, listing.waiting = complete, false
-    listing.offset = math.min(listing.offset, math.max(0, #listing.rows - C.VISIBLE_ROWS))
+    listing.offset = math.min(listing.offset, math.max(0, #listing.rows - state.visibleRows))
     if listing.chosen and ChosenRow() == nil then
         listing.chosen = nil
     end

@@ -1409,7 +1409,15 @@ local function ReferenceStats(row)
         return P.DayKey(row.seen - count * DAY)
     end
     local stats = { unit = row.unit, seen = row.seen, windows = {} }
-    for _, length in ipairs(P.WINDOWS) do
+    -- The usual windows, and 30 days when that much history is kept.
+    local lengths = {}
+    for index, length in ipairs(P.WINDOWS) do
+        lengths[index] = length
+    end
+    if P.DAYS_KEPT >= P.LONG_WINDOW then
+        lengths[#lengths + 1] = P.LONG_WINDOW
+    end
+    for _, length in ipairs(lengths) do
         local totals = Totals(Back(length - 1), latestKey)
         stats.windows[#stats.windows + 1] = {
             days = length, scans = totals.scans, low = totals.low, high = totals.high,
@@ -1508,6 +1516,19 @@ do
     P.WINDOWS[3] = 5
     Check("a window changed in place counts at once", Same(P.Stats(last), ReferenceStats(last)))
     P.WINDOWS[3] = window
+
+    -- Keeping 30 or 60 days adds a 30-day window after the 14-day one.
+    for _, days in ipairs({ 30, 60 }) do
+        P.DAYS_KEPT = days
+        local stats = P.Stats(last)
+        Check("30-day window: with " .. days .. " days kept, a fifth window of 30 days",
+            #stats.windows == 5 and stats.windows[5].days == 30 and Same(stats, ReferenceStats(last))
+            and P.WindowCount() == 5)
+        Check("30-day window: and one more details line (the windows, then std dev)",
+            #P.WindowLines(stats, Coins) == 6 and P.WindowLines(stats, Coins)[5].left:find("^30 days") ~= nil)
+    end
+    P.DAYS_KEPT = kept
+    Check("30-day window: back to 14 days, four windows again", #P.Stats(last).windows == 4 and P.WindowCount() == 4)
 end
 
 do

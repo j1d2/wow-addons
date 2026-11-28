@@ -187,8 +187,27 @@ function PC.ShowDetails(row)
     local info = Price.Lookup(HouseLedgerDB, entry.itemID, U.PlayerHouseKey())
     local stats = info and info.stats
     ui.priceCheck.detailTitle:SetText(stats and (entry.name .. ", " .. Price.CountText(stats)) or entry.name)
+    PC.ApplyLayout()
     U.ShowWindowLines(ui.priceCheck.detailLines, stats, PC.WIDTH - C.DETAIL_VALUE_LEFT - DETAIL_RIGHT)
     Chart.Show(ui.priceCheck.chart, info)
+end
+
+--- Shows the details lines in use (the windows and std dev: five, or six with the 30-day line when
+-- 30 or more days are kept) and puts the chart under the last one. There is room below for six.
+function PC.ApplyLayout()
+    local lines = Price.WindowCount() + 1
+    ui.priceCheck.detailLines = {}
+    for index, line in ipairs(ui.priceCheck.allDetailLines) do
+        local used = index <= lines
+        line.left:SetShown(used)
+        line.right:SetShown(used)
+        if used then
+            ui.priceCheck.detailLines[index] = line
+        end
+    end
+    ui.priceCheck.chart:ClearAllPoints()
+    ui.priceCheck.chart:SetPoint("TOPLEFT", ui.priceCheck, "TOPLEFT", 20,
+        -PC.DETAIL_TOP - (lines + 1) * C.DETAIL_LINE_HEIGHT - 4)
 end
 
 --- Opens or closes Price Check. With a name, opens it and searches for that name.
@@ -448,8 +467,8 @@ function PC.Build()
     ui.priceCheck.detailTitle = U.Cell(ui.priceCheck, "GameFontNormal", "LEFT")
     ui.priceCheck.detailTitle:SetPoint("TOPLEFT", ui.priceCheck, "TOPLEFT", 16, -PC.DETAIL_TOP)
     ui.priceCheck.detailTitle:SetPoint("RIGHT", ui.priceCheck, "RIGHT", -16, 0)
-    ui.priceCheck.detailLines = {}
-    for index = 1, C.DETAIL_LINES do
+    ui.priceCheck.allDetailLines = {}
+    for index = 1, C.DETAIL_LINES_MAX do
         local y = -PC.DETAIL_TOP - index * C.DETAIL_LINE_HEIGHT
         local left = U.Cell(ui.priceCheck, "GameFontHighlightSmall", "LEFT")
         left:SetPoint("TOPLEFT", ui.priceCheck, "TOPLEFT", 24, y)
@@ -457,11 +476,10 @@ function PC.Build()
         local right = U.Cell(ui.priceCheck, "GameFontHighlightSmall", "LEFT")
         right:SetPoint("TOPLEFT", ui.priceCheck, "TOPLEFT", C.DETAIL_VALUE_LEFT, y)
         right:SetPoint("RIGHT", ui.priceCheck, "RIGHT", -DETAIL_RIGHT, 0)
-        ui.priceCheck.detailLines[index] = { left = left, right = right }
+        ui.priceCheck.allDetailLines[index] = { left = left, right = right }
     end
     ui.priceCheck.chart = Chart.Build(ui.priceCheck, PC.WIDTH - 40, 64)
-    ui.priceCheck.chart:SetPoint("TOPLEFT", ui.priceCheck, "TOPLEFT", 20,
-        -PC.DETAIL_TOP - (C.DETAIL_LINES + 1) * C.DETAIL_LINE_HEIGHT - 4)
+    PC.ApplyLayout()
 
     ui.priceCheck.status = U.Cell(ui.priceCheck, "GameFontHighlightSmall", "LEFT")
     ui.priceCheck.status:SetPoint("BOTTOMLEFT", ui.priceCheck, "BOTTOMLEFT", 14, 8)

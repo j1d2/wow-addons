@@ -310,7 +310,7 @@ function Buy.RefreshMarket()
     end
     marketList.from = #view
     marketList = Sorted(marketList, state.marketSort)
-    marketOffset = math.min(marketOffset, math.max(0, #marketList - C.VISIBLE_ROWS))
+    marketOffset = math.min(marketOffset, math.max(0, #marketList - state.visibleRows))
 end
 
 --- The text beside the Market view dropdown: how old the scan is.
@@ -341,8 +341,8 @@ function Buy.RenderRows()
     end
     local list, offset = ActiveList()
     local market = state.currentTab == C.MARKET_TAB
-    U.SetScrollBar(ui.buyPanel.scrollBar, offset, C.VISIBLE_ROWS, #list)
-    for index = 1, C.VISIBLE_ROWS do
+    U.SetScrollBar(ui.buyPanel.scrollBar, offset, state.visibleRows, #list)
+    for index = 1, state.visibleRows do
         local result = list[offset + index]
         if result then
             FillRow(ui.rows[index], result)
@@ -386,7 +386,7 @@ function Buy.RenderRows()
     end
     SetListMessage(nil)
     Purchase.PlaceRowButtons()
-    local last = math.min(#list, offset + C.VISIBLE_ROWS)
+    local last = math.min(#list, offset + state.visibleRows)
     local filtered = from > #list and string.format(" (filtered from %d)", from) or ""
     if market then
         SetStatus(string.format("Showing %d-%d of %d %s%s.", offset + 1, last, #list,
@@ -516,7 +516,7 @@ function Buy.Scroll(rowsDown)
         return
     end
     local list, current = ActiveList()
-    local maxOffset = math.max(0, #list - C.VISIBLE_ROWS)
+    local maxOffset = math.max(0, #list - state.visibleRows)
     local offset = math.min(maxOffset, math.max(0, current + rowsDown))
     if offset == current then
         return
@@ -570,7 +570,7 @@ local function ShowRowDetails(row)
     if ui.buyPanel.chartRoom then
         local width = ItemChartWidth(stats)
         right = DetailRight(width)
-        Chart.Resize(ui.buyPanel.chart, width, C.DETAIL_CHART_HEIGHT)
+        Chart.Resize(ui.buyPanel.chart, width, state.buyChartHeight)
         Chart.Show(ui.buyPanel.chart, Price.Lookup(HouseLedgerDB, row.result.itemKey.itemID, U.ViewHouseKey()))
     end
     AnchorDetails(right)
@@ -658,7 +658,7 @@ function Buy.SetMarketMode(market)
             row.result = nil
             row:Hide()
         end
-        U.SetScrollBar(ui.buyPanel.scrollBar, 0, C.VISIBLE_ROWS, 0)
+        U.SetScrollBar(ui.buyPanel.scrollBar, 0, state.visibleRows, 0)
         SetNotice(nil)
         SetListMessage(C.BUY_START)
         SetStatus(C.BUY_HELP)
@@ -723,7 +723,7 @@ function Buy.ClearSearch()
         row.result = nil
         row:Hide()
     end
-    U.SetScrollBar(ui.buyPanel.scrollBar, 0, C.VISIBLE_ROWS, 0)
+    U.SetScrollBar(ui.buyPanel.scrollBar, 0, state.visibleRows, 0)
     Buy.ClearDetails()
     SetNotice(nil)
     HighlightSearch(false)
@@ -955,7 +955,7 @@ function Buy.LayoutColumns(width)
         ui.buyPanel.overviewChart:Hide()
     else
         -- The overview's chart takes the room right of its text.
-        Chart.Resize(ui.buyPanel.overviewChart, width - CHART_LEFT - 16, C.DETAIL_CHART_HEIGHT)
+        Chart.Resize(ui.buyPanel.overviewChart, width - CHART_LEFT - 16, state.buyChartHeight)
     end
     if overviewShown then
         Buy.ShowOverview()
