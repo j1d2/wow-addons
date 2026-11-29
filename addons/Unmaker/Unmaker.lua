@@ -135,6 +135,9 @@ local settingBoxes = {}
 -- The Unmaker button: one frame of Unmaker's own on the screen (openButton.button), not a child of
 -- Blizzard's bag windows, so it also shows with a bag addon that replaces them (Bagnon).
 local openButton = {}
+-- The default spot: the button's bottom right corner, this far from the screen's bottom right
+-- (HouseLedger's Price Check button sits just left of it).
+openButton.RIGHT, openButton.BOTTOM = 20, 320
 
 --- Whether the game is in combat lockdown.
 -- @return true in combat, false otherwise or without InCombatLockdown
@@ -1144,24 +1147,17 @@ function openButton.OpenBagFrame()
     end
 end
 
---- Puts the button at its dragged spot (UnmakerDB.buttonSpot), or over the right edge of the open
--- bag window, where the old one sat (its corner copied in UIParent's units, never anchored to it:
--- a frame anchored to a protected frame becomes protected too, and could not show in combat), or
--- near the bottom right of the screen.
+--- Puts the button at its dragged spot (UnmakerDB.buttonSpot), or at the default spot at the
+-- bottom right of the screen (openButton.RIGHT/BOTTOM from its bottom right corner). Never anchored
+-- to a bag window: a frame anchored to a protected frame becomes protected too, and could not
+-- show in combat; and a spot over the bags was covered once bigger bags made the window taller.
 function openButton.Place()
     local button, spot = openButton.button, db.buttonSpot
     button:ClearAllPoints()
     if spot then
         button:SetPoint("CENTER", UIParent, "BOTTOMLEFT", spot.x, spot.y)
-        return
-    end
-    local bagFrame = openButton.OpenBagFrame()
-    local right, top = bagFrame and bagFrame:GetRight(), bagFrame and bagFrame:GetTop()
-    if right and top then
-        local scale = (bagFrame:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-        button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", right * scale, top * scale + 2)
     else
-        button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -20, 320)
+        button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -openButton.RIGHT, openButton.BOTTOM)
     end
 end
 
@@ -1257,14 +1253,15 @@ local function BuildTab(id, label)
 end
 
 --- Makes the Unmaker button, once: a click opens or closes Unmaker's window, a drag moves the
--- button (the spot is kept), a right-click puts it back over the bags. It follows the bag windows'
+-- button (the spot is kept), a right-click puts it back at the bottom right. It follows the bag windows'
 -- showing and hiding a frame later, as Blizzard places them after showing them (HookScript only
 -- listens; nothing changes on Blizzard's frames).
 function openButton.Make()
     local button = CreateFrame("Button", "UnmakerOpenButton", UIParent, "UIPanelButtonTemplate")
     button:SetSize(80, 20)
     button:SetText("Unmaker")
-    button:SetFrameStrata("MEDIUM")
+    -- Above the bag windows (MEDIUM), so a taller bag window never covers it.
+    button:SetFrameStrata("HIGH")
     button:SetMovable(true)
     button:SetClampedToScreen(true)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -1293,7 +1290,7 @@ function openButton.Make()
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("Unmaker")
-        GameTooltip:AddLine("Click to open it. Drag to move this button; right-click puts it back over your bags.",
+        GameTooltip:AddLine("Click to open it. Drag to move this button; right-click puts it back at the bottom right.",
             1, 1, 1, true)
         GameTooltip:Show()
     end)

@@ -93,6 +93,7 @@ function FrameMethods:SetWidth(width) NoteIfBlocked(self) self.width = width end
 function FrameMethods:GetWidth() return self.width end
 function FrameMethods:GetRight() return self.right end
 function FrameMethods:GetTop() return self.top end
+function FrameMethods:SetFrameStrata(strata) self.strata = strata end
 function FrameMethods:GetCenter() return self.centerX, self.centerY end
 function FrameMethods:GetEffectiveScale() return self.scale or 1 end
 function FrameMethods:GetHeight() return self.height end
@@ -3483,8 +3484,10 @@ do
     Check("button: made at once, even in combat, and shown with the bags", button ~= nil and button.shown
         and (world.blocked or 0) == 0)
     local point = button.points[#button.points]
-    Check("button: over the right of the open bag window, its corner copied, never anchored to it",
-        point[1] == "BOTTOMRIGHT" and point[2] == _G.UIParent and point[4] == 1500 - 84 and point[5] == 402)
+    Check("button: at the bottom right of the screen, left of Unmaker's, never anchored to a bag window",
+        point[1] == "BOTTOMRIGHT" and point[2] == _G.UIParent and point[3] == "BOTTOMRIGHT"
+        and point[4] == -(20 + 84) and point[5] == 320)
+    Check("button: drawn above the bag windows, so a taller one can't cover it", button.strata == "HIGH")
     world.inCombat = false
     Fire("PLAYER_REGEN_ENABLED")
 
@@ -3497,7 +3500,7 @@ do
     single.scripts.OnShow(single)
     RunTimers()
     point = button.points[#button.points]
-    Check("button: shows again over the bag window that opened", button.shown and point[4] == 1600 - 84)
+    Check("button: shows again, at the same spot, when a bag window opens", button.shown and point[4] == -(20 + 84))
 
     -- Dragged: the spot is kept, and wins over the bag window.
     button.centerX, button.centerY = 300.4, 500.6
@@ -3521,7 +3524,7 @@ do
     Check("button: with 'only while my bags are open' off, it stays on the screen", button.shown
         and HouseLedgerDB.settings.priceCheckWithBags == false)
 
-    -- A right-click puts it back over the bags; with none open, near the bottom right.
+    -- A right-click puts it back at the bottom right.
     button:GetScript("OnClick")(button, "RightButton")
     point = button.points[#button.points]
     Check("button: a right-click forgets the spot", HouseLedgerDB.buttonSpot == nil and point[1] == "BOTTOMRIGHT"

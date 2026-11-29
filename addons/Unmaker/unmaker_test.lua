@@ -170,10 +170,11 @@ function FrameMethods:SetWidth(width) self.width = width end
 for _, method in ipairs({ "SetAllPoints", "SetColorTexture", "SetJustifyH", "SetJustifyV",
     "SetWordWrap",
     "EnableMouse", "EnableMouseWheel", "SetMovable",
-    "SetClampedToScreen", "SetFrameStrata", "SetTitle", "SetPortraitToAsset", "SetID",
+    "SetClampedToScreen", "SetTitle", "SetPortraitToAsset", "SetID",
     "SetAutoFocus", "SetNumeric", "SetMaxLetters", "ClearFocus" }) do
     FrameMethods[method] = function() end
 end
+function FrameMethods:SetFrameStrata(strata) self.strata = strata end
 -- The Stats chart's bars are checked by their height and color.
 function FrameMethods:SetHeight(height) self.height = height end
 function FrameMethods:SetColorTexture(r, g, b, a) self.colorTexture = { r, g, b, a } end
@@ -984,9 +985,10 @@ do
     Check("button: made at once in combat, before the window", button ~= nil and button.shown
         and _G.UnmakerFrame == nil and world.blocked == 0)
     button:GetScript("OnClick")(button, "RightButton")
-    Check("button: over the right edge of the open bag window, its corner copied, never anchored to it",
+    Check("button: at the bottom right of the screen, never anchored to a bag window",
         button.shown and button.point[1] == "BOTTOMRIGHT" and button.point[2] == _G.UIParent
-        and button.point[4] == 1500 and button.point[5] == 402)
+        and button.point[3] == "BOTTOMRIGHT" and button.point[4] == -20 and button.point[5] == 320)
+    Check("button: drawn above the bag windows, so a taller one can't cover it", button.strata == "HIGH")
     local function RunTimers()
         local timers = world.timers
         world.timers = {}
@@ -1001,7 +1003,7 @@ do
     single.shown, single.right, single.top = true, 1600, 300
     single.hooks.OnShow(single)
     RunTimers()
-    Check("button: shows again over the bag window that opened", button.shown and button.point[4] == 1600)
+    Check("button: shows again, at the same spot, when a bag window opens", button.shown and button.point[4] == -20)
     world.inCombat = false
     Fire("PLAYER_REGEN_ENABLED")
 
@@ -1026,8 +1028,8 @@ do
     Check("button: with 'only while my bags are open' off, it stays on the screen (a bag addon)",
         button.shown and _G.UnmakerDB.settings.bagButtonWithBags == false)
     button:GetScript("OnClick")(button, "RightButton")
-    Check("button: a right-click forgets the spot; with no bags, near the bottom right",
-        _G.UnmakerDB.buttonSpot == nil and button.point[3] == "BOTTOMRIGHT")
+    Check("button: a right-click forgets the spot and puts it back at the bottom right",
+        _G.UnmakerDB.buttonSpot == nil and button.point[3] == "BOTTOMRIGHT" and button.point[4] == -20)
     world.tooltipLines = {}
     button:GetScript("OnEnter")(button)
     Check("button: its hover says how to move it and put it back", world.tooltipLines[1] == "Unmaker"

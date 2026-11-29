@@ -62,7 +62,7 @@ Open the addon's CurseForge page, [HouseLedger](https://www.curseforge.com/wow/a
 - **Auctions tab:** your own auctions: how many, the price each, time left (orange under 2 hours), and Sold (gold waiting in the mail). Each is compared with your last scan: **cheapest**, or how far under yours someone was. Hover one for your 7-day average. The totals line adds up what's listed, what you'd get after the house's cut, and sold gold. It opens together with Blizzard's Auctions tab, either way round, like Buy and Sell. Opening it reads this character's auctions, and each character's are saved, so **All characters** shows every character's auctions at that auction house together. It never cancels; use Blizzard's Auctions tab for that.
 - **History tab:** what each of your characters bought and sold, and auctions that came back. Buys made in HouseLedger show at once; sales, other buys and returned auctions are added when you open your mailbox. Their time is worked out from the mail, so it's about when the sale happened. Pick a character or Bought / Sold / Came back, and click a heading to sort. Every sale shows its profit: what it sold for after the house's cut, less the average you paid on the auction house for as many as you still had from those buys (looted, farmed or made ones count in full). Under the list: your gold for today, 3, 7 and 14 days, and lifetime (sold, bought, profit, for the character the Who dropdown picks), with a 14-day profit chart (trend line, normal range and a projection for tomorrow, once 5 of the days have sales). Lifetime keeps counting after old entries leave the list. HouseLedger only reads your mail: it never takes, opens or deletes it, and never saves the other player's name.
 - **Settings tab:** turn tooltip prices off, always show the day lines without Shift, turn off Confirm when buying (gear, stackables, or both; on by default), or keep 30 or 60 days of prices instead of 14.
-- **Price Check:** type `/pc` anywhere, or click the **Price Check** button (over your bags; drag it anywhere), to look up a saved price by name. Shift-click an item in your bags or a chat link to look it up, scroll through every match, and click a heading to sort.
+- **Price Check:** type `/pc` anywhere, or click the **Price Check** button (bottom right of the screen; drag it anywhere), to look up a saved price by name. Shift-click an item in your bags or a chat link to look it up, scroll through every match, and click a heading to sort.
 - **Never** buys, posts or scans by itself: every step is your click.
 
 <p align="center">
@@ -124,7 +124,7 @@ Scroll with the mouse wheel; the line at the bottom says which matches show and 
 **Settings tab** (left):
 1. **Tooltip prices** on or off.
 2. **Day lines on tooltips** without holding Shift.
-3. **The Price Check button** (right) on or off, and whether it shows only while your bags are open. Drag it anywhere; right-click puts it back over your bags. With a bag addon such as Bagnon, turn "only while my bags are open" off.
+3. **The Price Check button** (right) on or off, and whether it shows only while your bags are open. Drag it anywhere; right-click puts it back at the bottom right. With a bag addon such as Bagnon, turn "only while my bags are open" off.
 4. **Confirm before buying**, for gear and for stackables: on by default. Off, **Buy** buys at once; a stackable whose price went up still asks.
 5. **Price history:** keep 14, 30 or 60 days. With 30 or 60, the details, Sell tab, Price Check and Shift tooltips add a 30-day line (the Buy list then shows 14 rows to make room). Longer history uses more memory and makes a bigger saved file: 60 days takes about three times as much as 14. Going back to 14 drops the older days right away.
 
@@ -167,7 +167,7 @@ Its Buy and Sell tabs switch Blizzard's tabs too, and the reverse.
 
 ### TL;DR
 
-- **Open it** with `/unmaker` (or the short `/um`), or the **Unmaker** button over your bags (drag it anywhere).
+- **Open it** with `/unmaker` (or the short `/um`), or the **Unmaker** button at the bottom right of the screen (drag it anywhere).
 - **Every Uncommon, Rare and Epic** weapon and armor piece in your bags is listed, with its item level and vendor price. **Uncheck** what you want to keep; Unmaker remembers. Filter by quality and item level, and click a heading to sort.
 - **Disenchant next** disenchants the next checked item. One click or key press per item, which is Blizzard's rule. Give it a key, or put it on an action bar, from the **Settings** tab.
 - **Compact view:** the condense button in the title bar shrinks the window to the next item and its button, for a corner of your screen.
@@ -191,7 +191,7 @@ Its Buy and Sell tabs switch Blizzard's tabs too, and the reverse.
 7. **Tabs:** Items, Stats, History, Kept and Settings.
 
 **Bag window** (right):
-1. The **Unmaker** button over your bags opens and closes the window. Drag it anywhere; right-click puts it back.
+1. The **Unmaker** button (bottom right of the screen) opens and closes the window. Drag it anywhere; right-click puts it back.
 
 <p align="center">
   <img src="docs/screenshots/unmaker-stats.png" alt="Unmaker's Stats tab: counts, the character dropdown, a 14-day chart, fun facts and lifetime materials" width="420">
