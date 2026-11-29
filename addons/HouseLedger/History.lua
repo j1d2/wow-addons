@@ -114,7 +114,8 @@ local function ReadMail(index, now)
     return nil
 end
 
---- The mailbox changed (MAIL_INBOX_UPDATE): records the auction house mail in it. Reads only.
+--- The mailbox changed (MAIL_INBOX_UPDATE): records the auction house mail in it, and drops the
+-- Auctions tab's Sold rows whose mail has been taken. Reads only.
 function History.ReadInbox()
     if type(GetInboxNumItems) ~= "function" or type(GetInboxInvoiceInfo) ~= "function" then
         return
@@ -126,8 +127,13 @@ function History.ReadInbox()
             mails[#mails + 1] = mail
         end
     end
-    if #mails > 0 and Price.RecordMail(HouseLedgerDB.ledger, mails, now, U.CharacterName(), U.RealmName()) > 0 then
+    local who, realm = U.CharacterName(), U.RealmName()
+    if #mails > 0 and Price.RecordMail(HouseLedgerDB.ledger, mails, now, who, realm) > 0 then
         History.Render()
+    end
+    -- Sale mails taken since the last look: their Sold rows leave the Auctions tab.
+    if Price.ForgetCollected(HouseLedgerDB, mails, who, realm) > 0 then
+        ns.Auctions.Render()
     end
 end
 

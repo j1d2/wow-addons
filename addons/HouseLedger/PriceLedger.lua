@@ -3159,6 +3159,77 @@ function PriceLedger.SaveOwned(db, houseKey, who, entries, now)
     db.auctions[houseKey][who] = { time = now, list = entries }
 end
 
+--- True when a remembered or inbox sale mail is for this sold auction: same item name, count and
+-- money (a sold auction's buyout is the whole sale, as is the mail's).
+-- @param mail { name, count, bid }
+-- @param entry a saved auction entry
+-- @return true when they match
+local function SaleOf(mail, entry)
+    return mail.name == entry.name and mail.count == entry.quantity and mail.bid == entry.buyout
+end
+
+--- Drops the Sold rows whose money has been taken from the mail. The game keeps a sold auction
+-- on its list until its mail is taken, but the list saved here is only read at the auction
+-- house, so it would say the gold is still waiting. A sale mail remembered (ledger.seen) that
+-- isn't in the mailbox now was taken: one Sold row like it goes, and the mail is marked
+-- `collected` so a later look doesn't take another. A row whose mail is still there, or hasn't
+-- come yet, stays. Only this character's auctions on this realm.
+-- @param db the saved data; changed in place
+-- @param inbox the mails in the mailbox now, from History's read: { kind, name, count, bid }
+-- @param who the character's name
+-- @param realm the realm
+-- @return how many rows were dropped
+function PriceLedger.ForgetCollected(db, inbox, who, realm)
+    if type(db.auctions) ~= "table" or type(db.ledger) ~= "table" or type(db.ledger.seen) ~= "table" then
+        return 0
+    end
+    -- The remembered sale mails that have left the mailbox.
+    local claimed, taken = {}, {}
+    for _, old in ipairs(db.ledger.seen) do
+        if old.who == who and old.kind == "sold" and not old.collected then
+            local still = false
+            for index, mail in ipairs(inbox) do
+                if not claimed[index] and mail.kind == "sold" and mail.name == old.name and mail.count == old.count
+                    and mail.bid == old.bid then
+                    claimed[index], still = true, true
+                    break
+                end
+            end
+            if not still then
+                taken[#taken + 1] = old
+            end
+        end
+    end
+    local dropped = 0
+    if #taken == 0 then
+        return 0
+    end
+    for houseKey, characters in pairs(db.auctions) do
+        local saved = characters[who]
+        if saved and houseKey:match("^[^|]*|(.*)$") == realm then
+            local kept = {}
+            for _, entry in ipairs(saved.list) do
+                local gone = false
+                if entry.sold then
+                    for _, old in ipairs(taken) do
+                        if not old.collected and SaleOf(old, entry) then
+                            old.collected, gone = true, true
+                            break
+                        end
+                    end
+                end
+                if gone then
+                    dropped = dropped + 1
+                else
+                    kept[#kept + 1] = entry
+                end
+            end
+            saved.list = kept
+        end
+    end
+    return dropped
+end
+
 --- The characters with saved auctions at a house, A to Z.
 -- @param db the saved data
 -- @param houseKey the house
