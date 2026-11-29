@@ -387,6 +387,9 @@ local function Load(setup)
     _G.EventRegistry = { RegisterCallback = function(_, event, fn) world.callbacks[event] = fn end }
     -- Blizzard's own check, true while any bag window is open (world.bagsOpen).
     _G.IsAnyBagOpen = function() return world.bagsOpen == true end
+    -- What the character wears: { [slot] = link }.
+    world.equipped = setup.equipped or {}
+    _G.GetInventoryItemLink = function(unit, slot) return unit == "player" and world.equipped[slot] or nil end
     _G.SlashCmdList = {}
     -- Key bindings and macros (UnmakerBind), recording every change.
     world.bindings, world.bindingSaves, world.macros, world.picked = setup.bindings or {}, 0, {}, nil
@@ -709,8 +712,10 @@ local function TextStarting(prefix)
 end
 
 do
-    -- The Kept tab: every kept item, in the bags or not, each with Forget.
-    Start({ bags = StandardBags(), db = { kept = { [77] = true, [88] = true } } })
+    -- The Kept tab: every kept item, in the bags or not, each with Forget. The keep settings are
+    -- off here, so only the list shows (a setting's keeps have their own scenario).
+    Start({ bags = StandardBags(), db = { kept = { [77] = true, [88] = true },
+        settings = { keepEpics = false, keepSoulbound = false } } })
     world.itemInfo = { [77] = { name = "Old Cloak", link = "|Hitem:77|h[Old Cloak]|h", quality = 3, level = 25, icon = 9 } }
     _G.SlashCmdList.UNMAKER("")
     local green = ShownRows()[4]
@@ -736,7 +741,7 @@ do
         and TextStarting("Kept items").text == "Kept items (2)")
     _G.UnmakerFrameTab1:GetScript("OnClick")(_G.UnmakerFrameTab1)
     Check("and it is checked again on the Items tab", ShownRows()[4].check.checked == true
-        and _G.UnmakerNextButton.text == "Disenchant next (2)")
+        and _G.UnmakerNextButton.text == "Disenchant next (4)")
     _G.UnmakerFrameTab4:GetScript("OnClick")(_G.UnmakerFrameTab4)
     for _ = 1, 2 do
         local row = KeptRows()[1]
@@ -744,6 +749,25 @@ do
     end
     Check("with nothing kept, the tab says how to keep something", #KeptRows() == 0
         and TextStarting("Nothing kept") ~= nil and TextStarting("Nothing kept").shown)
+end
+
+do
+    -- Gear a setting keeps is on the Kept tab without being unchecked by hand.
+    Start({ bags = StandardBags() })
+    _G.SlashCmdList.UNMAKER("")
+    _G.UnmakerFrameTab4:GetScript("OnClick")(_G.UnmakerFrameTab4)
+    local rows = KeptRows()
+    Check("Kept lists gear a setting keeps (an epic, soulbound boots)", #rows == 2
+        and rows[1].itemText.text:find("Bound Boots", 1, true) and rows[2].itemText.text:find("Purple Axe", 1, true))
+    Check("with the setting in place of Forget", rows[1].reasonText.text == "Soulbound" and rows[1].reasonText.shown
+        and not rows[1].forget.shown and rows[2].reasonText.text == "Epic")
+    rows[1]:GetScript("OnEnter")(rows[1])
+    local said = table.concat(world.tooltipLines or {}, " ")
+    Check("its hover names the setting", said:find("Keep soulbound", 1, true) ~= nil)
+    rows[1]:GetScript("OnLeave")(rows[1])
+    _G.UnmakerDB.settings.keepSoulbound = false
+    _G.UnmakerFrameTab4:GetScript("OnClick")(_G.UnmakerFrameTab4)
+    Check("with the setting off it leaves the list", #KeptRows() == 1 and KeptRows()[1].forget.shown == false)
 end
 
 do
@@ -1376,6 +1400,43 @@ do
     Click(_G.UnmakerNextButton)
     Check("Disenchant next follows the sort: the first checked row in it", #world.casts == 1
         and world.casts[1].bag == 0 and world.casts[1].slot == 2)
+end
+
+do
+    -- Only something to disenchant counts: gear a setting keeps (soulbound here) starts unchecked.
+    Start({ bags = StandardBags() })
+    _G.UnmakerDB.settings.openOnLoot = true
+    world.bags[2] = { [1] = Gear(41, "Quest Sword", 2, { bound = true, classID = 2, equipLoc = "INVTYPE_WEAPON" }) }
+    Fire("BAG_UPDATE_DELAYED")
+    Check("Open when I loot doesn't open for kept gear (Keep soulbound)", not _G.UnmakerFrame.shown)
+    _G.UnmakerDB.kept[42] = true
+    world.bags[2][2] = Gear(42, "Kept Gloves", 2, { equipLoc = "INVTYPE_HAND" })
+    Fire("BAG_UPDATE_DELAYED")
+    Check("nor for gear on the Kept list", not _G.UnmakerFrame.shown)
+end
+
+do
+    -- A fishing pole swap (another addon, or by hand) puts the weapon worn a moment ago in the bags.
+    local sword = Gear(43, "Plain Sword", 2, { classID = 2, equipLoc = "INVTYPE_WEAPON" })
+    Start({ bags = StandardBags(), equipped = { [16] = sword.hyperlink } })
+    _G.UnmakerDB.settings.openOnLoot = true
+    Fire("BAG_UPDATE_DELAYED")
+    world.equipped[16] = "|Hitem:6256|h[Fishing Pole]|h"
+    world.bags[2] = { [1] = sword }
+    Fire("BAG_UPDATE_DELAYED")
+    Check("Open when I loot doesn't open for gear just taken off", not _G.UnmakerFrame.shown)
+    world.bags[2][2] = Gear(44, "New Gloves", 2, { equipLoc = "INVTYPE_HAND" })
+    Fire("BAG_UPDATE_DELAYED")
+    Check("but still opens for new loot after it", _G.UnmakerFrame.shown)
+end
+
+do
+    -- Open with my bags: only when something is checked to disenchant.
+    Start({ bags = { [0] = { [1] = Gear(14, "Bound Boots", 2, { bound = true, equipLoc = "INVTYPE_FEET" }) } },
+        db = { settings = { openOnBags = true } } })
+    world.bagsOpen = true
+    world.callbacks["ContainerFrame.OpenAllBags"]()
+    Check("Open with my bags stays shut when everything is kept", not _G.UnmakerFrame.shown)
 end
 
 do
