@@ -6,6 +6,7 @@ All notable changes to HouseLedger. The format follows [Keep a Changelog](https:
 
 ### Added
 
+- An icon in the game's AddOn List (the same one as on CurseForge), instead of a red question mark. Restart the game once after updating (a new file).
 - **30-day line:** when you keep 30 or 60 days of prices (Settings), a 30-day average and range joins the 1, 3, 7 and 14-day lines: in a clicked row's details, on the Sell tab, in Price Check and on Shift tooltips. To make room, the Buy and Market lists show 14 rows instead of 15. Changing the setting re-lays them out at once.
 - The **Price Check** button is its own button now, not part of Blizzard's bag window: drag it anywhere (it starts at the bottom right of the screen, above any bag window, and right-click puts it back there), and it also works with a bag addon such as Bagnon. A new Settings box, "Only while my bags are open" (on by default), keeps it on screen when turned off.
 - **Favorites:** a star at the left of every Buy and Market row. It's Blizzard's own auction house favorite, so starring in either window shows in both. The star button beside the search box searches every favorite at once (one click, one search; Blizzard's own search of your favorites when its window opens stays in Blizzard's list), the Market tab has a **Favorites** view from your saved prices, and Price Check marks favorites with a star. Blizzard keeps the list, so stars change only at the auction house. Restart the game once after updating (a new file).

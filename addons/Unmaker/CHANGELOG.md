@@ -6,6 +6,7 @@ All notable changes to Unmaker. The format follows [Keep a Changelog](https://ke
 
 ### Added
 
+- An icon in the game's AddOn List (the same one as on CurseForge), instead of a red question mark. Restart the game once after updating (a new file).
 - The **Unmaker** button is its own button now, not part of Blizzard's bag window: drag it anywhere (it starts at the bottom right of the screen, above any bag window, and right-click puts it back there), and it also works with a bag addon such as Bagnon. A new Settings box, "Only while my bags are open" (on by default), keeps it on screen when turned off.
 - **What it gives.** A **Gives** column on the Items tab shows each item's likely materials, with an icon and its chance, and item tooltips everywhere (bags, links, the auction house) say what an item disenchants into, in two short lines: icons with their chances. Your own results take over once you've disenchanted 5 of that kind of item; until then the numbers come from warcraft.wiki.gg's tables, with Forever's own differences for blues below item level 20 and green weapons from 21 to 30. Turn the tooltip lines off in Settings.
 - **Set key** and an **action bar** icon for **Disenchant next**, on the Settings tab: click Set key and press a key (a key that already does something asks first; click "Use X?" to take it), or drag the icon onto an action bar. It's still one press per item. The key is the same one the game's Key Bindings menu shows.

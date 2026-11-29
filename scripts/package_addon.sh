@@ -3,8 +3,8 @@
 #
 # The tag must name an addon folder and match the version in its .toc, and the addon's
 # CHANGELOG.md must have a section for that version. The zip holds one folder named after the
-# addon, which players copy into Interface/AddOns: the .toc files, the files they list,
-# Bindings.xml if there is one, CHANGELOG.md, and the repo's LICENSE and NOTICE (Apache License
+# addon, which players copy into Interface/AddOns: the .toc files, the files they list, the
+# icon image they name (## IconTexture), Bindings.xml if there is one, CHANGELOG.md, and the repo's LICENSE and NOTICE (Apache License
 # 2.0, section 4). Test files
 # never ship. With SOURCE_DATE_EPOCH set, every file gets that time, so one commit always
 # gives the same zip.
@@ -107,6 +107,13 @@ for toc_file in "$dir"/*.toc; do
         mkdir -p "$dest/$(dirname "$entry")"
         cp "$dir/$entry" "$dest/$entry"
     done < <(toc_entries "$toc_file")
+    # The AddOn List icon: named by a ## tag, not listed, so it is read on its own.
+    icon="$(toc_icon "$toc_file" "$name")" \
+        || die "$(basename "$toc_file") names icon '$icon', which does not exist in addons/$name"
+    if [[ -n "$icon" ]]; then
+        mkdir -p "$dest/$(dirname "$icon")"
+        cp "$dir/$icon" "$dest/$icon"
+    fi
 done
 cp "$changelog" "$ROOT/LICENSE" "$ROOT/NOTICE" "$dest/"
 # The game loads Bindings.xml by its name, not from the .toc, so it ships when present.

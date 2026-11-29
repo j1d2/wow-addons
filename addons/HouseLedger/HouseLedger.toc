@@ -2,6 +2,7 @@
 ## Title: HouseLedger
 ## Notes: Buy, sell and spot deals at the auction house with your own price history.
 ## Author: j1d2
+## IconTexture: Interface\AddOns\HouseLedger\Media\Icon
 ## Version: 0.4.1
 ## X-License: Apache-2.0
 ## X-Curse-Project-ID: 1806688
