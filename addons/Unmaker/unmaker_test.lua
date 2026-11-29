@@ -1866,6 +1866,43 @@ do
         and _G.UnmakerFrame.compactToggle.isMinimized == true)
 end
 
+do
+    -- Each view keeps its own spot: compact over the bags, the full window wherever it was left.
+    Start({ bags = StandardBags() })
+    _G.SlashCmdList.UNMAKER("")
+    local window, toggle = _G.UnmakerFrame, _G.UnmakerFrame.compactToggle
+    window.left, window.top = 1500, 400
+    toggle:Minimize()
+    local function Drop(...)
+        world.dropAt = { ... }
+        window:GetScript("OnDragStart")(window)
+        window:GetScript("OnDragStop")(window)
+    end
+    Drop("BOTTOMRIGHT", _G.UIParent, "BOTTOMRIGHT", -20, 360)
+    local charDB = _G.UnmakerCharDB
+    Check("spots: a compact drop saves the compact spot only", charDB.compactPosition ~= nil
+        and charDB.compactPosition.point == "BOTTOMRIGHT" and charDB.compactPosition.y == 360
+        and charDB.position == nil)
+    toggle:Maximize()
+    Check("spots: the full window opens in the middle until it is moved", window.point[1] == "CENTER"
+        and window.point[4] == 0 and window.point[5] == 0 and window.width == 480)
+    Drop("TOP", _G.UIParent, "TOP", 50, -100)
+    Check("spots: a full-window drop saves the full spot", charDB.position.point == "TOP"
+        and charDB.position.x == 50 and charDB.compactPosition.y == 360)
+    toggle:Minimize()
+    Check("spots: compact goes back to its own spot", window.point[1] == "BOTTOMRIGHT"
+        and window.point[4] == -20 and window.point[5] == 360 and window.width == 320)
+    toggle:Maximize()
+    Check("spots: and the full window to its own", window.point[1] == "TOP" and window.point[4] == 50
+        and window.point[5] == -100)
+
+    toggle:Minimize()
+    Start({ bags = StandardBags(), db = _G.UnmakerDB, charDB = charDB })
+    window = _G.UnmakerFrame
+    Check("spots: after a reload compact opens at its spot", window.width == 320
+        and window.point[1] == "BOTTOMRIGHT" and window.point[5] == 360)
+end
+
 if failed > 0 then
     io.write(string.format("%d failed\n", failed))
     os.exit(1)
