@@ -227,11 +227,25 @@ end
 -- An item kept before looks were saved asks `lookup` (the game's item data).
 -- @param db the saved data
 -- @param inBags set of item IDs in the bags now, { [itemID] = true }
+-- Gear in the bags that a setting keeps (Keep epics, Keep soulbound) is listed too, with keptBy
+-- saying which: it isn't saved, so turning the setting off puts it back on the Items tab.
+-- @param db the saved data
+-- @param inBags set of item IDs in the bags now, { [itemID] = true }
 -- @param lookup function(itemID) returning name, link, quality, level, icon, or nil if not loaded
--- @return list of { itemID, name, link, quality, level, icon, inBags, pending }; pending is true
---   while the name is only "Item <id>"
-function R.KeptRows(db, inBags, lookup)
+-- @param bagRows optional: the Items tab's rows (from BuildRows, with `checked`)
+-- @return list of { itemID, name, link, quality, level, icon, inBags, pending, keptBy }; pending is
+--   true while the name is only "Item <id>"; keptBy is "epic" or "soulbound" for a setting's
+function R.KeptRows(db, inBags, lookup, bagRows)
     local rows = {}
+    local listed = {}
+    for _, item in ipairs(bagRows or {}) do
+        local _, reason = R.StartsChecked(item, db)
+        if not item.checked and (reason == "epic" or reason == "soulbound") and not listed[item.itemID] then
+            listed[item.itemID] = true
+            rows[#rows + 1] = { itemID = item.itemID, name = item.name, link = item.link, quality = item.quality,
+                level = item.level, icon = item.icon, inBags = true, keptBy = reason }
+        end
+    end
     for itemID in pairs(db.kept) do
         local row = { itemID = itemID, inBags = inBags[itemID] == true }
         local info = db.keptInfo[itemID]

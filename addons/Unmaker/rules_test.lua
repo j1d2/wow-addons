@@ -276,6 +276,29 @@ do
     Check("one the game hasn't loaded shows its number until it has", rows[4].name == "Item 400" and rows[4].pending)
     Check("nothing kept, no rows", #R.KeptRows(R.EnsureDB(nil), {}, Lookup) == 0)
 
+    -- Gear a setting keeps (Keep soulbound, Keep epics) shows too, with why, from the bags.
+    local bagRows = {
+        Item({ itemID = 500, name = "Quest Sword", link = "|Hitem:500|h[Quest Sword]|h", bound = true }),
+        Item({ itemID = 600, name = "Big Axe", link = "|Hitem:600|h[Big Axe]|h", quality = 4 }),
+        Item({ itemID = 200, name = "Amber Ring", link = "|Hitem:200|h[Amber Ring]|h", bound = true }),
+        Item({ itemID = 700, name = "Plain Gloves", link = "|Hitem:700|h[Plain Gloves]|h" }),
+    }
+    for _, item in ipairs(bagRows) do
+        item.checked = R.IsChecked(item, db, session)
+    end
+    bagRows[5] = Item({ itemID = 800, name = "Chosen Epic", quality = 4 })
+    bagRows[5].checked = true -- checked by hand this session
+    rows = R.KeptRows(db, { [200] = true, [500] = true, [600] = true }, Lookup, bagRows)
+    local byID = {}
+    for _, row in ipairs(rows) do
+        byID[row.itemID] = row
+    end
+    Check("gear a setting keeps is listed with its reason", byID[500] and byID[500].keptBy == "soulbound"
+        and byID[500].inBags and byID[500].link == "|Hitem:500|h[Quest Sword]|h"
+        and byID[600] and byID[600].keptBy == "epic")
+    Check("an item on the Kept list shows once, as the player's", byID[200].keptBy == nil and #rows == 6)
+    Check("checked gear and gear no setting keeps are left out", byID[700] == nil and byID[800] == nil)
+
     session.choice[100] = false
     R.Forget(db, session, 100)
     Check("Forget takes an item off the keep list and drops this session's choice", db.kept[100] == nil

@@ -4230,6 +4230,18 @@ do
         and entries[3].kind == "sold" and entries[3].count == 40 and entries[3].cut == 50)
     Fire("MAIL_INBOX_UPDATE")
     Check("history: looking at the mailbox again adds nothing", #entries == 3)
+    -- The sale's money taken from the mail: its Sold row leaves the saved Auctions list.
+    HouseLedgerDB.auctions = { ["Alliance|TestRealm"] = { ["Tester Vale"] = { time = 1, list = {
+        { itemID = 2589, name = "Item 2589", quantity = 40, buyout = 1000, sold = true },
+        { itemID = 2589, name = "Item 2589", quantity = 5, buyout = 7, endsAt = world.now + 600 } } } } }
+    Fire("MAIL_INBOX_UPDATE")
+    local soldList = HouseLedgerDB.auctions["Alliance|TestRealm"]["Tester Vale"].list
+    Check("auctions: a sale whose mail is still there stays Sold", #soldList == 2)
+    local saleMail = table.remove(world.mail, 2)
+    Fire("MAIL_INBOX_UPDATE")
+    soldList = HouseLedgerDB.auctions["Alliance|TestRealm"]["Tester Vale"].list
+    Check("auctions: once its mail is taken the Sold row goes; open ones stay", #soldList == 1 and not soldList[1].sold)
+    table.insert(world.mail, 2, saleMail)
     -- In game a goblin-house return's subject ended in a number that wasn't its count, and a mail
     -- read before its attachment loaded counted 1.
     world.mail[#world.mail + 1] = { header = Header("Auction expired: Small Spider Leg (59)", 30, nil, nil) }

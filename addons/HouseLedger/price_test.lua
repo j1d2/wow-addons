@@ -2076,6 +2076,34 @@ do
             { itemID = 1, quantity = 1, buyout = 2 }, { itemID = 2, quantity = 1, buyout = 2, endsAt = "soon" } } } } })["Horde|R"].y.list == 1
         and next(P.CleanAuctions("junk")) == nil)
     Check("totals: a bid-only auction counts, with nothing to add", P.OwnedTotals({ { quantity = 1 } }, 0.05).active == 1)
+
+    -- A sold auction stays on the game's list until its mail is taken. Once a sale mail seen
+    -- before has left the mailbox, its Sold row goes too; one still there, or not come yet, stays.
+    db = P.EmptyDB()
+    local function Wand() return { itemID = 11288, name = "Greater Magic Wand", quantity = 1, buyout = 209, sold = true } end
+    P.SaveOwned(db, "Horde|R", "Mira Stone", { Wand(), Wand(), Wand(),
+        { itemID = 2592, name = "Wool Cloth", quantity = 20, buyout = 400, sold = true },
+        { itemID = 2589, name = "Linen Cloth", quantity = 20, buyout = 25, endsAt = 9000, commodity = true } }, 1000)
+    P.SaveOwned(db, "Horde|Other", "Mira Stone", { Wand() }, 1000)
+    P.SaveOwned(db, "Horde|R", "Tam Reed", { Wand() }, 1000)
+    local function Seen(who, name, count, bid) return { who = who, kind = "sold", name = name, count = count, bid = bid, expires = 5000 } end
+    db.ledger = { entries = {}, seen = { Seen("Mira Stone", "Greater Magic Wand", 1, 209), Seen("Mira Stone", "Greater Magic Wand", 1, 209),
+        Seen("Tam Reed", "Greater Magic Wand", 1, 209),
+        { who = "Mira Stone", kind = "bought", name = "Wool Cloth", count = 20, bid = 400, expires = 5000 } } }
+    local inbox = { { kind = "sold", name = "Greater Magic Wand", count = 1, bid = 209 } }
+    Check("collected: a taken sale mail drops its Sold row", P.ForgetCollected(db, inbox, "Mira Stone", "R") == 1)
+    local left = db.auctions["Horde|R"]["Mira Stone"].list
+    local wands = 0
+    for _, entry in ipairs(left) do
+        wands = wands + (entry.name == "Greater Magic Wand" and 1 or 0)
+    end
+    Check("collected: one for one, the mail still there and the one not come yet stay", wands == 2 and #left == 4)
+    Check("collected: an open auction and a sale with no sale mail seen stay", left[#left].name == "Linen Cloth"
+        and left[#left - 1].name == "Wool Cloth")
+    Check("collected: other characters and other realms are untouched", #db.auctions["Horde|R"]["Tam Reed"].list == 1
+        and #db.auctions["Horde|Other"]["Mira Stone"].list == 1)
+    Check("collected: reading again changes nothing more", P.ForgetCollected(db, inbox, "Mira Stone", "R") == 0)
+    Check("collected: no saved auctions, nothing to do", P.ForgetCollected(P.EmptyDB(), {}, "Mira Stone", "R") == 0)
 end
 
 if failed > 0 then

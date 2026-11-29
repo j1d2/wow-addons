@@ -120,6 +120,9 @@ local historyList = {}
 -- The Kept tab: its panel, title, empty text and row frames, the rows it lists, the scroll offset,
 -- and whether a row still waits for the game to load its item.
 local kept = { rowFrames = {}, list = {}, offset = 0, pending = false }
+-- Gear a setting keeps: the word shown where Forget would be, and the setting's name.
+kept.REASONS = { epic = "Epic", soulbound = "Soulbound" }
+kept.SETTINGS = { epic = "Keep epics", soulbound = "Keep soulbound gear" }
 -- Each list's scroll bar (Blizzard's MinimalScrollBar) in scroll.bars (items, history, kept), and
 -- the two functions that make and set them (one table, for the main chunk's locals limit).
 local scroll = { bars = {} }
@@ -576,7 +579,7 @@ local function RenderKept()
     kept.list = R.KeptRows(db, inBags, function(itemID)
         local name, link, quality, level, _, _, _, _, _, icon = C_Item.GetItemInfo(itemID)
         return name, link, quality, level, icon
-    end)
+    end, allRows)
     kept.offset = math.max(0, math.min(kept.offset, #kept.list - layout.ROW_COUNT))
     scroll.Set(scroll.bars.kept, kept.offset, #kept.list)
     kept.pending = false
@@ -588,6 +591,10 @@ local function RenderKept()
             rowFrame.icon:SetTexture(row.icon or UNKNOWN_ICON)
             rowFrame.itemText:SetText(row.link or row.name)
             rowFrame.bagText:SetText(row.inBags and "In bags" or "")
+            -- A setting's keep has no Forget: the setting decides. Its name sits there instead.
+            rowFrame.forget:SetShown(row.keptBy == nil)
+            rowFrame.reasonText:SetText(kept.REASONS[row.keptBy] or "")
+            rowFrame.reasonText:SetShown(row.keptBy ~= nil)
             rowFrame:Show()
         else
             rowFrame:Hide()
@@ -1098,6 +1105,10 @@ local function BuildKept()
         rowFrame.forget:SetSize(72, layout.ROW_HEIGHT - 2)
         rowFrame.forget:SetPoint("RIGHT", rowFrame, "RIGHT", 0, 0)
         rowFrame.forget:SetText("Forget")
+        rowFrame.reasonText = rowFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        rowFrame.reasonText:SetPoint("RIGHT", rowFrame, "RIGHT", 0, 0)
+        rowFrame.reasonText:SetWidth(72)
+        rowFrame.reasonText:SetJustifyH("CENTER")
         rowFrame.forget:SetScript("OnClick", function()
             if rowFrame.row then
                 R.Forget(db, session, rowFrame.row.itemID)
@@ -1113,6 +1124,10 @@ local function BuildKept()
                     GameTooltip:SetHyperlink(row.link)
                 elseif GameTooltip.SetItemByID then
                     GameTooltip:SetItemByID(row.itemID)
+                end
+                if row.keptBy then
+                    GameTooltip:AddLine("Kept by the setting " .. kept.SETTINGS[row.keptBy]
+                        .. ". Turn it off on the Settings tab to disenchant it.", 1, 0.82, 0, true)
                 end
                 GameTooltip:Show()
             end
@@ -1821,13 +1836,32 @@ local function BuildFrame()
     end
 end
 
---- The links of every row now, to spot new gear for "Open when I loot".
+--- The links of every checked row now, to spot new gear for "Open when I loot". Kept gear (on
+-- the Kept list, or kept by a setting such as Keep soulbound) is left out: it never opens the window.
 -- @return set of links, { [link] = true }
 local function CurrentLinks()
     local links = {}
     -- Every row, not just the ones the filters show: hidden gear still counts as new loot.
     for _, row in ipairs(allRows) do
-        links[row.link] = true
+        if row.checked then
+            links[row.link] = true
+        end
+    end
+    return links
+end
+
+--- The links of what the character wears now. Gear taken off (a fishing pole swap, say) lands in
+-- the bags but isn't loot.
+-- @return set of links, { [link] = true }
+function quick.WornLinks()
+    local links = {}
+    if type(GetInventoryItemLink) == "function" then
+        for slot = 1, 19 do
+            local link = GetInventoryItemLink("player", slot)
+            if link then
+                links[link] = true
+            end
+        end
     end
     return links
 end
@@ -1838,16 +1872,17 @@ end
 local function OnBagsChanged()
     Refresh()
     local links = CurrentLinks()
+    local worn = quick.seenWorn or {}
     if seenLinks and db.settings.openOnLoot and KnowsDisenchant() then
         for link in pairs(links) do
-            if not seenLinks[link] then
+            if not seenLinks[link] and not worn[link] then
                 openedWithBags = false
                 SetShown(true)
                 break
             end
         end
     end
-    seenLinks = links
+    seenLinks, quick.seenWorn = links, quick.WornLinks()
 end
 
 --- When a Blizzard bag window opens: open Unmaker too if "Open and close with my bags" is on, this
@@ -1856,7 +1891,7 @@ end
 local function OnBagOpened()
     if db and db.settings.openOnBags and KnowsDisenchant() then
         Refresh()
-        if #rows > 0 and not (built and frame:IsShown()) then
+        if R.NextRow(rows) and not (built and frame:IsShown()) then
             openedWithBags = true
             SetShown(true)
         end
@@ -1941,7 +1976,7 @@ end
 function handlers.PLAYER_ENTERING_WORLD()
     if built then
         Refresh()
-        seenLinks = CurrentLinks()
+        seenLinks, quick.seenWorn = CurrentLinks(), quick.WornLinks()
     end
 end
 

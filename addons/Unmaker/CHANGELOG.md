@@ -12,7 +12,7 @@ All notable changes to Unmaker. The format follows [Keep a Changelog](https://ke
 - A **compact view**: the condense button in the title bar shrinks the window to the next item, the count and the Disenchant next button. The expand button brings the full window back, and each character remembers which it used. Restart the game once after updating (a new file).
 - **Scroll bars** on the Items, History and Kept lists when they hold more than fits. Drag one, click its arrows, or keep using the mouse wheel.
 - `/um`, a short way to type `/unmaker`.
-- A **Kept** tab: every item you've unchecked so Unmaker keeps it, whether it's in your bags or not. **Forget** puts one back, checked again unless a setting keeps it. Items you kept before this update show once the game has loaded them.
+- A **Kept** tab: every item you've unchecked so Unmaker keeps it, whether it's in your bags or not. **Forget** puts one back, checked again unless a setting keeps it. Items you kept before this update show once the game has loaded them. Gear in your bags that a setting keeps (Keep epics, Keep soulbound gear) is listed there too, marked Epic or Soulbound; turn the setting off to disenchant it.
 - **History length** on the Settings tab: keep 500, 1,000, 5,000 or 10,000 disenchants in the History tab. A shorter one drops the oldest right away. The Stats totals count every disenchant either way.
 
 ### Changed
@@ -25,6 +25,7 @@ All notable changes to Unmaker. The format follows [Keep a Changelog](https://ke
 
 ### Fixed
 
+- "Open when I loot" no longer opens for gear you keep (unchecked, on the Kept list, or kept by a setting), or for gear you just took off, such as a weapon swapped for a fishing pole. "Open and close with my bags" opens only when something is checked to disenchant.
 - Since the game update of November 20, the game can give a blank realm name: disenchants then had no realm, and that character's own totals in the Stats tab skipped them. Unmaker now uses the realm the game last named, and fills in those disenchants and their character's totals the next time that character logs in.
 
 ## [0.4.1] - 2026-11-15
