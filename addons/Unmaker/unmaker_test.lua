@@ -956,11 +956,10 @@ do
     Check("closing and opening it by hand while the bags are open, it still closes with them",
         not _G.UnmakerFrame.shown)
 
-    -- The game also sends CloseAllBags with no bag open (a vendor or mailbox closing).
+    -- The game also closes all bags when a vendor or mailbox closes: Unmaker goes with them.
     _G.SlashCmdList.UNMAKER("")
     Bags(false, "ContainerFrame.CloseAllBags")
-    Check("a CloseAllBags with no bag open leaves a /um window open", _G.UnmakerFrame.shown)
-    _G.SlashCmdList.UNMAKER("") -- closes it, so the bags open it next
+    Check("the game closing all bags closes a /um window too", not _G.UnmakerFrame.shown)
 
     Bags(true, "ContainerFrame.OpenBag")
     world.inCombat = true

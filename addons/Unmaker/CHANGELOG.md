@@ -17,7 +17,7 @@ All notable changes to Unmaker. The format follows [Keep a Changelog](https://ke
 
 ### Changed
 
-- "Open with my bags" is now "Open and close with my bags": Unmaker opens whenever your bags open, whatever they hold, and closes when the last bag window closes, however you opened it. "Open when I loot" is a separate setting with its own rule.
+- "Open with my bags" is now "Open and close with my bags": Unmaker opens whenever your bags open, whatever they hold, and closes whenever the game closes your bags (you, a vendor or the mailbox), however you opened it. "Open when I loot" is a separate setting with its own rule.
 - Characters show with their full Forever name, first name and surname ("Mira Stone"), in the History tab and the Stats character list, so two characters with the same first name are counted apart. Your older disenchants move to the full name the next time each character logs in.
 - The History tab's **Got** column shows each material's count and icon, so a disenchant that gave two or three materials shows them all. Hover an icon for that material's name and tooltip, or the row for the full list.
 - The window is narrower (480 wide instead of 600), so it fits beside your bags. The Vendor column leaves out the copper from 1 gold up ("12g 34s").

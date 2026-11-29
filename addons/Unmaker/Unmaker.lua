@@ -94,9 +94,6 @@ local lootSeen = false -- a loot window opened for the current cast
 local lastError -- the game's red error text during the current attempt
 local awaitingReason = false -- a cast failed and its error text hasn't come yet
 local bagsSettled = false
--- True from a bag window opening until the last one closes, so "Open and close with my bags" closes
--- Unmaker only after the bags were open (the game also sends CloseAllBags with no bag open).
-local bagsWereOpen = false
 local waited = 0
 local seenLinks
 local wanted = {} -- show or hide asked for in combat: { shown = true/false }
@@ -1886,22 +1883,19 @@ end
 -- this character knows Disenchant, whatever the bags hold. This is its own rule: what counts as
 -- new loot is only "Open when I loot"'s business.
 local function OnBagOpened()
-    bagsWereOpen = true
     if db and db.settings.openOnBags and KnowsDisenchant() and not (built and frame:IsShown()) then
         SetShown(true)
     end
 end
 
---- When a Blizzard bag window closes: close Unmaker too once the last bag window is closed, however
--- it was opened. It runs after the bag window has hidden, so IsAnyBagOpen already counts the one
--- closing.
+--- When the game closes a bag window, or all of them (a vendor or mailbox closing sends that too):
+-- close Unmaker once no bag window is left, however it was opened. It runs after the bag window
+-- has hidden, so IsAnyBagOpen already counts the one closing.
 local function OnBagClosed()
-    if bagsWereOpen and not IsAnyBagOpen() then
-        bagsWereOpen = false
-        -- wanted.shown: it was opened in combat and the fight hasn't ended yet.
-        if db and db.settings.openOnBags and ((built and frame:IsShown()) or wanted.shown) then
-            SetShown(false)
-        end
+    -- wanted.shown: it was opened in combat and the fight hasn't ended yet.
+    if db and db.settings.openOnBags and not IsAnyBagOpen()
+        and ((built and frame:IsShown()) or wanted.shown) then
+        SetShown(false)
     end
 end
 
