@@ -229,10 +229,12 @@ end
 
 -- The Price Check button: one frame of HouseLedger's own on the screen, not a child of Blizzard's
 -- bag windows, so it also shows with a bag addon that replaces them (Bagnon). It can be dragged
--- anywhere (HouseLedgerDB.buttonSpot); until then, or after a right-click, it sits where the
--- old one did, over the right of the open bag window. It is never anchored to the bag window: a
--- frame anchored to a protected frame becomes protected too, and could not show in combat.
-local BUTTON_RIGHT_INSET = 84 -- left of Unmaker's button, which sits at the bag window's right edge
+-- anywhere (HouseLedgerDB.buttonSpot); until then, or after a right-click, it sits at the bottom
+-- right of the screen, left of Unmaker's button. It is drawn above the bag windows (HIGH strata):
+-- a spot over the bags was covered once bigger bags made the bag window taller.
+local BUTTON_RIGHT_INSET = 84 -- left of Unmaker's button (80 wide), 4 apart
+-- The default spot: the button's bottom right corner, this far from the screen's bottom right.
+PC.BUTTON_RIGHT, PC.BUTTON_BOTTOM = 20, 320
 
 --- The bag window that is open, the combined one first, or nil.
 -- @return the frame, or nil
@@ -244,23 +246,16 @@ local function OpenBagFrame()
     end
 end
 
---- Puts the button at its saved spot, or over the right of the open bag window (its corner copied
--- in UIParent's units, never anchored to it), or near the bottom right of the screen.
+--- Puts the button at its saved spot, or at the default spot at the bottom right of the screen.
 local function PlaceButton()
     local button = ui.priceCheck.button
     local spot = HouseLedgerDB.buttonSpot
     button:ClearAllPoints()
     if spot then
         button:SetPoint("CENTER", UIParent, "BOTTOMLEFT", spot.x, spot.y)
-        return
-    end
-    local bagFrame = OpenBagFrame()
-    local right, top = bagFrame and bagFrame:GetRight(), bagFrame and bagFrame:GetTop()
-    if right and top then
-        local scale = (bagFrame:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-        button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", right * scale - BUTTON_RIGHT_INSET, top * scale + 2)
     else
-        button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -BUTTON_RIGHT_INSET - 20, 320)
+        button:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -(PC.BUTTON_RIGHT + BUTTON_RIGHT_INSET),
+            PC.BUTTON_BOTTOM)
     end
 end
 
@@ -288,7 +283,7 @@ end
 local function ShowButtonTooltip(button)
     GameTooltip:SetOwner(button, "ANCHOR_TOP")
     GameTooltip:AddLine("Price Check")
-    GameTooltip:AddLine("Click to open it. Drag to move this button; right-click puts it back over your bags.",
+    GameTooltip:AddLine("Click to open it. Drag to move this button; right-click puts it back at the bottom right.",
         1, 1, 1, true)
     GameTooltip:Show()
 end
@@ -299,7 +294,7 @@ function PC.MakeButton()
     local button = CreateFrame("Button", "HouseLedgerPriceCheckButton", UIParent, "UIPanelButtonTemplate")
     button:SetSize(90, 20)
     button:SetText("Price Check")
-    button:SetFrameStrata("MEDIUM")
+    button:SetFrameStrata("HIGH")
     button:SetMovable(true)
     button:SetClampedToScreen(true)
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
