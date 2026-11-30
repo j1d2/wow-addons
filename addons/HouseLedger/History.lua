@@ -58,6 +58,8 @@ local offset = 0
 local filter = { who = nil, kind = nil }
 local sort = { key = nil, ascending = false }
 local profits, flips, profitsStamp = {}, {}, nil
+-- Between MAIL_SHOW and MAIL_CLOSED: only then is what the game lists the mailbox as it is.
+local mailboxOpen = false
 
 --- Records a buy HouseLedger made, the moment the house says it went through.
 -- @param itemID the item
@@ -126,6 +128,12 @@ local function SaleNotRead(index)
     return Price.SubjectItem(AUCTION_SOLD_MAIL_SUBJECT, subject) ~= nil
 end
 
+--- The mailbox opened (MAIL_SHOW) or closed (MAIL_CLOSED).
+-- @param open true when it opened
+function History.SetMailboxOpen(open)
+    mailboxOpen = open
+end
+
 --- The mailbox changed (MAIL_INBOX_UPDATE): records the auction house mail in it, and drops the
 -- Auctions tab's Sold rows whose mail has been taken. Reads only.
 function History.ReadInbox()
@@ -135,7 +143,7 @@ function History.ReadInbox()
     -- The game loads only so many mails at once (total counts them all) and loads the rest as
     -- mail is taken, so a mail missing from what's loaded may still be there.
     local loaded, total = GetInboxNumItems()
-    local whole = type(total) ~= "number" or total <= loaded
+    local whole = mailboxOpen and (type(total) ~= "number" or total <= loaded)
     local now, mails = time(), {}
     for index = 1, loaded do
         local mail = ReadMail(index, now)
@@ -150,7 +158,7 @@ function History.ReadInbox()
         History.Render()
     end
     -- Sale mails taken since the last look: their Sold rows leave the Auctions tab. Only from a
-    -- whole read, so a sale mail not loaded yet keeps its row.
+    -- whole read of an open mailbox, so a sale mail not loaded yet keeps its row.
     if whole and Price.ForgetCollected(HouseLedgerDB, mails, who, realm) > 0 then
         ns.Auctions.Render()
     end

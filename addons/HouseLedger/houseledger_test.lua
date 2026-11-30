@@ -4215,6 +4215,7 @@ do
     local function Header(subject, daysLeft, quantity, link)
         return { nil, nil, "Auction House", subject, 0, 0, daysLeft, 1, false, false, false, false, false, quantity, link }
     end
+    Fire("MAIL_SHOW")
     world.mail = {
         { header = Header("Auction won: Item 2589", 30, 50, "|Hitem:2589|h[Item 2589]|h"),
             invoice = { "buyer", "Item 2589", "A Seller", 620, 620, 0, 0, 0, 0, 0, 50 } },
@@ -4269,6 +4270,12 @@ do
     table.remove(world.mail)
     Fire("MAIL_INBOX_UPDATE")
     Check("auctions: once the whole mailbox is read without it, the Sold row goes", not StillSold())
+    -- With the mailbox closed, what the game lists isn't the mailbox: nothing is taken.
+    SoldAgain()
+    Fire("MAIL_CLOSED")
+    Fire("MAIL_INBOX_UPDATE")
+    Check("auctions: a mailbox update with the mailbox closed takes nothing", StillSold())
+    Fire("MAIL_SHOW")
     table.insert(world.mail, 2, saleMail)
     -- In game a goblin-house return's subject ended in a number that wasn't its count, and a mail
     -- read before its attachment loaded counted 1.

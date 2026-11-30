@@ -2104,6 +2104,18 @@ do
         and #db.auctions["Horde|Other"]["Mira Stone"].list == 1)
     Check("collected: reading again changes nothing more", P.ForgetCollected(db, inbox, "Mira Stone", "R") == 0)
     Check("collected: no saved auctions, nothing to do", P.ForgetCollected(P.EmptyDB(), {}, "Mira Stone", "R") == 0)
+
+    -- A sale mail taken while no Sold row was saved for it (the list was read before it sold) is
+    -- done with at that look: it never takes the row of a later sale just like it, whose mail
+    -- hasn't come yet.
+    db = P.EmptyDB()
+    P.SaveOwned(db, "Horde|R", "Mira Stone", {}, 1000)
+    db.ledger = { entries = {}, seen = { Seen("Mira Stone", "Woolen Bag", 1, 399) } }
+    Check("collected: a taken mail with no Sold row drops nothing", P.ForgetCollected(db, {}, "Mira Stone", "R") == 0
+        and db.ledger.seen[1].collected == true)
+    P.SaveOwned(db, "Horde|R", "Mira Stone", { { itemID = 5573, name = "Woolen Bag", quantity = 1, buyout = 399, sold = true } }, 2000)
+    Check("collected: a later sale just like it keeps its Sold row until its own mail is taken",
+        P.ForgetCollected(db, {}, "Mira Stone", "R") == 0 and #db.auctions["Horde|R"]["Mira Stone"].list == 1)
 end
 
 if failed > 0 then
