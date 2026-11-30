@@ -13,8 +13,9 @@
 #   Writes the file's path to stdout, or nothing when the .toc has no IconTexture line or names
 #   a game texture outside the addon (such as Interface\Icons\...).
 # Returns:
-#   0 when there is no icon or its file exists; 1 when the named file is missing or leaves the
-#   addon folder (the path, without an extension if none was given, is still written).
+#   0 when there is no icon or its file exists; 1 when the named file is missing, leaves the
+#   addon folder, or is in another addon's folder (a misspelled name would ship no icon); the
+#   path, without an extension if none was given, is still written.
 #######################################
 toc_icon() {
     local value prefix rel dir
@@ -23,7 +24,11 @@ toc_icon() {
     [[ -n "$value" ]] || return 0
     value="${value//\\//}"
     prefix="interface/addons/${2,,}/"
-    [[ "${value,,}" == "$prefix"* ]] || return 0
+    if [[ "${value,,}" != "$prefix"* ]]; then
+        [[ "${value,,}" == interface/addons/* ]] || return 0
+        printf '%s\n' "$value"
+        return 1
+    fi
     rel="${value:${#prefix}}"
     if [[ -z "$rel" || "$rel" == /* || "$rel" == *..* ]]; then
         printf '%s\n' "$rel"
