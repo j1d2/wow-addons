@@ -115,6 +115,29 @@ third="$(sha256sum "$OUT/Demo-1.2.3.zip" 2>/dev/null | cut -d' ' -f1 || true)"
 if [[ -n "$second" && "$second" == "$third" && -n "$first" ]]; then rc=0; else rc=1; fi
 check "same SOURCE_DATE_EPOCH gives the same zip, whatever the file times" "$rc"
 
+# The AddOn List icon is named by a ## tag, not listed, and ships too.
+good_repo
+mkdir -p "$ROOT/addons/Demo/Media"
+printf 'TGA' >"$ROOT/addons/Demo/Media/Icon.tga"
+sed -i 's/^## Title: Demo$/&\n## IconTexture: Interface\\AddOns\\Demo\\Media\\Icon/' "$ROOT/addons/Demo/Demo.toc"
+[[ ! -d "$OUT" ]] || rm -r "$OUT"
+package Demo-v1.2.3
+if [[ $status -eq 0 ]] && unzip -Z1 "$OUT/Demo-1.2.3.zip" | grep -q -x 'Demo/Media/Icon.tga'; then rc=0; else rc=1; fi
+check "the .toc's icon image ships in the zip" "$rc"
+rm "$ROOT/addons/Demo/Media/Icon.tga"
+[[ ! -d "$OUT" ]] || rm -r "$OUT"
+package Demo-v1.2.3
+if [[ $status -ne 0 && "$out" == *"names icon 'Media/Icon', which does not exist"* ]]; then rc=0; else rc=1; fi
+check "a missing icon image is refused" "$rc"
+[[ ! -d "$OUT" ]] || rm -r "$OUT"
+
+good_repo
+sed -i 's/^## Title: Demo$/&\n## IconTexture: Interface\\Icons\\INV_Misc_Coin_02/' "$ROOT/addons/Demo/Demo.toc"
+package Demo-v1.2.3
+if [[ $status -eq 0 ]] && ! unzip -Z1 "$OUT/Demo-1.2.3.zip" | grep -q 'Icons'; then rc=0; else rc=1; fi
+check "a game icon outside the addon builds and adds no file" "$rc"
+[[ ! -d "$OUT" ]] || rm -r "$OUT"
+
 good_repo
 package Demo-v1.2.4
 if [[ $status -ne 0 && "$out" == *"Demo.toc says 1.2.3"* && ! -f "$OUT/Demo-1.2.4.zip" ]]; then rc=0; else rc=1; fi

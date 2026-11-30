@@ -2,4 +2,5 @@
 # The hygiene check rejects CRLF, and bash scripts and git hooks fail with it.
 * text=auto eol=lf
 *.png binary
+*.tga binary
 *.zip binary

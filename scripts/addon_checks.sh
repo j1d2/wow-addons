@@ -26,6 +26,8 @@ set -euo pipefail
 
 SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$SCRIPTS")"
+# shellcheck source=scripts/release_lib.sh
+source "$SCRIPTS/release_lib.sh"
 LUA="${LUA:-lua5.1}"
 LUAC="${LUAC:-luac5.1}"
 LOCALS_MAX="${LOCALS_MAX:-160}"
@@ -198,15 +200,16 @@ check_globals() {
 }
 
 #######################################
-# Check each addon's .toc files: an "## Interface:" number, every listed file exists, no test
-# file is listed, and every non-test .lua is listed in one of them.
+# Check each addon's .toc files: an "## Interface:" number, every listed file exists, an icon
+# named inside the addon (## IconTexture) exists, no test file is listed, and every non-test .lua
+# is listed in one of them.
 # Globals:
 #   failures (counted through problem)
 # Outputs:
 #   Writes each problem to stdout.
 #######################################
 check_toc() {
-    local dir name tocs toc entry listed file
+    local dir name tocs toc entry listed file icon
     while IFS= read -r dir; do
         name="$(basename "$dir")"
         tocs=("$dir"/*.toc)
@@ -220,6 +223,8 @@ check_toc() {
             toc_name="$(rel "$toc")"
             grep -q -E '^## Interface:[[:space:]]*[0-9]+' "$toc" \
                 || problem "$toc_name" "has no '## Interface:' number"
+            icon="$(toc_icon "$toc" "$name")" \
+                || problem "$toc_name" "names icon '$icon', which is not a .tga or .blp in $name"
             # File lines: not blank, not a ## tag or # comment; trimmed, with / separators.
             mapfile -t entries < <(sed -E -e 's/\r$//' -e 's/^[[:space:]]+|[[:space:]]+$//g' \
                 -e '/^(#|$)/d' -e 's#\\#/#g' "$toc")

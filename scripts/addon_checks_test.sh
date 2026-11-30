@@ -151,6 +151,28 @@ if [[ $status -eq 1 && "$out" == *"Extra.lua: is not listed"* ]]; then rc=0; els
 check "toc: a .lua the game never loads is caught" "$rc"
 
 good_addon
+mkdir -p "$ROOT/addons/Demo/Media"
+printf 'TGA' >"$ROOT/addons/Demo/Media/Icon.tga"
+sed -i 's/^## Title: Demo$/&\n## IconTexture: Interface\\AddOns\\Demo\\Media\\Icon/' "$ROOT/addons/Demo/Demo.toc"
+run_check toc
+check "toc: an icon image in the addon passes" "$status"
+rm "$ROOT/addons/Demo/Media/Icon.tga"
+printf 'BLP' >"$ROOT/addons/Demo/Media/Icon.blp"
+run_check toc
+check "toc: a .blp icon passes too" "$status"
+rm "$ROOT/addons/Demo/Media/Icon.blp"
+run_check toc
+if [[ $status -eq 1 && "$out" == *"names icon 'Media/Icon', which is not a .tga or .blp in Demo"* ]]; then rc=0; else rc=1; fi
+check "toc: a missing icon image is caught" "$rc"
+sed -i 's/^## IconTexture: .*/## IconTexture: Interface\\AddOns\\Demo\\..\\Other\\Icon/' "$ROOT/addons/Demo/Demo.toc"
+run_check toc
+if [[ $status -eq 1 && "$out" == *"names icon"* ]]; then rc=0; else rc=1; fi
+check "toc: an icon path leaving the addon is caught" "$rc"
+sed -i 's/^## IconTexture: .*/## IconTexture: Interface\\Icons\\INV_Misc_Coin_02/' "$ROOT/addons/Demo/Demo.toc"
+run_check toc
+check "toc: a game icon outside the addon passes" "$status"
+
+good_addon
 sed -i '/^## Interface/d' "$ROOT/addons/Demo/Demo.toc"
 run_check toc
 if [[ $status -eq 1 && "$out" == *"has no '## Interface:' number"* ]]; then rc=0; else rc=1; fi
