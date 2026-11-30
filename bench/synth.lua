@@ -115,6 +115,33 @@ function Synth.HouseLedgerDB(items, days, ledger, maxScans, scansKept)
     return db, houseKey
 end
 
+Synth.MAIL_WHO, Synth.MAIL_REALM = "Bench Name 1", "Bench Realm"
+
+--- A full mailbox of sale mails, and a busy seller's remembered mail and Sold auctions (none of
+-- them taken, so a read changes nothing: the read Open All repeats many times a second).
+-- @param db a database from Synth.HouseLedgerDB; its ledger.seen and auctions are set
+-- @param ledger PriceLedger, for the mail's life
+-- @param mails how many mails in the inbox
+-- @param remembered how many sale mails the ledger remembers in all (the inbox's among them)
+-- @return the inbox, as History.ReadInbox hands it to RecordMail
+function Synth.Inbox(db, ledger, mails, remembered)
+    local inbox, seen, sold = {}, {}, {}
+    for index = 1, remembered do
+        local mail = { kind = "sold", name = "Bench Item " .. index, count = 1 + index % 20, bid = 100 * index,
+            cut = 5 * index, expires = Synth.NOW + ledger.MAIL_LIFE - index * 60 }
+        if index <= mails then
+            inbox[index] = mail
+        end
+        seen[index] = { who = Synth.MAIL_WHO, kind = "sold", name = mail.name, count = mail.count, bid = mail.bid,
+            expires = mail.expires }
+        sold[#sold + 1] = index <= mails and { itemID = index, name = mail.name, quantity = mail.count,
+            buyout = mail.bid, sold = true } or nil
+    end
+    db.ledger.seen = seen
+    db.auctions = { ["Alliance|" .. Synth.MAIL_REALM] = { [Synth.MAIL_WHO] = { time = Synth.NOW, list = sold } } }
+    return inbox
+end
+
 --- The best-listing table a full scan would hand to PriceLedger.Commit, one day after the data.
 -- @param house a house from Synth.HouseLedgerDB
 -- @return itemID -> { buyout, count, qty, name, quality }

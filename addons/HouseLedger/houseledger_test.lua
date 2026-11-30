@@ -258,11 +258,13 @@ local function Setup(opts)
     _G.UnitName = function(unit) if unit == "player" then return "Tester", "Vale" end end
     -- The mailbox: world.mail is a list of { header = { ... }, invoice = { ... } }.
     world.mail = {}
-    _G.GetInboxNumItems = function() return #world.mail end
+    -- The second value counts every mail on the server; only the first 50 or so are loaded at once.
+    _G.GetInboxNumItems = function() return #world.mail, world.mailTotal or #world.mail end
     _G.GetInboxHeaderInfo = function(index) return unpack(world.mail[index].header) end
     _G.GetInboxInvoiceInfo = function(index) return unpack(world.mail[index].invoice or {}) end
     _G.AUCTION_EXPIRED_MAIL_SUBJECT = "Auction expired: %s"
     _G.AUCTION_REMOVED_MAIL_SUBJECT = "Auction cancelled: %s"
+    _G.AUCTION_SOLD_MAIL_SUBJECT = "Auction successful: %s"
     _G.UnitFactionGroup = function(unit)
         if unit == "npc" then
             return opts.npcSide or "Alliance"
@@ -4241,6 +4243,32 @@ do
     Fire("MAIL_INBOX_UPDATE")
     soldList = HouseLedgerDB.auctions["Alliance|TestRealm"]["Tester Vale"].list
     Check("auctions: once its mail is taken the Sold row goes; open ones stay", #soldList == 1 and not soldList[1].sold)
+    table.insert(world.mail, 2, saleMail)
+    -- A mailbox with more mail than the game has loaded: a sale mail not loaded yet isn't taken.
+    local function SoldAgain()
+        HouseLedgerDB.auctions["Alliance|TestRealm"]["Tester Vale"].list = {
+            { itemID = 2589, name = "Item 2589", quantity = 40, buyout = 1000, sold = true } }
+        for _, seen in ipairs(HouseLedgerDB.ledger.seen) do
+            seen.collected = nil
+        end
+    end
+    local function StillSold()
+        local list = HouseLedgerDB.auctions["Alliance|TestRealm"]["Tester Vale"].list
+        return #list == 1 and list[1].sold == true
+    end
+    SoldAgain()
+    saleMail = table.remove(world.mail, 2)
+    world.mailTotal = #world.mail + 1
+    Fire("MAIL_INBOX_UPDATE")
+    Check("auctions: a sale mail the game hasn't loaded yet (a full mailbox) keeps its Sold row", StillSold())
+    world.mailTotal = nil
+    -- A sale mail whose sale details haven't come: not taken either.
+    world.mail[#world.mail + 1] = { header = Header("Auction successful: Item 2589", 30) }
+    Fire("MAIL_INBOX_UPDATE")
+    Check("auctions: a sale mail read before its details keeps its Sold row", StillSold())
+    table.remove(world.mail)
+    Fire("MAIL_INBOX_UPDATE")
+    Check("auctions: once the whole mailbox is read without it, the Sold row goes", not StillSold())
     table.insert(world.mail, 2, saleMail)
     -- In game a goblin-house return's subject ended in a number that wasn't its count, and a mail
     -- read before its attachment loaded counted 1.

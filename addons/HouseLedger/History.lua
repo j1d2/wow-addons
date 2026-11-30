@@ -114,25 +114,44 @@ local function ReadMail(index, now)
     return nil
 end
 
+--- Whether a mail is a sale's mail whose sale details haven't come yet: its subject is the
+-- game's own for a sale, but it didn't read as one.
+-- @param index the mail's place in the inbox
+-- @return true or false
+local function SaleNotRead(index)
+    if type(AUCTION_SOLD_MAIL_SUBJECT) ~= "string" then
+        return false
+    end
+    local subject = select(4, GetInboxHeaderInfo(index))
+    return Price.SubjectItem(AUCTION_SOLD_MAIL_SUBJECT, subject) ~= nil
+end
+
 --- The mailbox changed (MAIL_INBOX_UPDATE): records the auction house mail in it, and drops the
 -- Auctions tab's Sold rows whose mail has been taken. Reads only.
 function History.ReadInbox()
     if type(GetInboxNumItems) ~= "function" or type(GetInboxInvoiceInfo) ~= "function" then
         return
     end
+    -- The game loads only so many mails at once (total counts them all) and loads the rest as
+    -- mail is taken, so a mail missing from what's loaded may still be there.
+    local loaded, total = GetInboxNumItems()
+    local whole = type(total) ~= "number" or total <= loaded
     local now, mails = time(), {}
-    for index = 1, GetInboxNumItems() do
+    for index = 1, loaded do
         local mail = ReadMail(index, now)
         if mail then
             mails[#mails + 1] = mail
+        elseif whole and SaleNotRead(index) then
+            whole = false
         end
     end
     local who, realm = U.CharacterName(), U.RealmName()
     if #mails > 0 and Price.RecordMail(HouseLedgerDB.ledger, mails, now, who, realm) > 0 then
         History.Render()
     end
-    -- Sale mails taken since the last look: their Sold rows leave the Auctions tab.
-    if Price.ForgetCollected(HouseLedgerDB, mails, who, realm) > 0 then
+    -- Sale mails taken since the last look: their Sold rows leave the Auctions tab. Only from a
+    -- whole read, so a sale mail not loaded yet keeps its row.
+    if whole and Price.ForgetCollected(HouseLedgerDB, mails, who, realm) > 0 then
         ns.Auctions.Render()
     end
 end

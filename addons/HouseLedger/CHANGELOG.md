@@ -42,7 +42,7 @@ All notable changes to HouseLedger. The format follows [Keep a Changelog](https:
 
 ### Fixed
 
-- The **Auctions** tab no longer says a sale's gold is "waiting in the mail" after you've taken it. A character's list is read at the auction house, so a sale taken from the mailbox later stayed there as Sold; now opening the mailbox drops the Sold rows whose mail is gone. One still in the mailbox, or not yet delivered, stays.
+- The **Auctions** tab no longer says a sale's gold is "waiting in the mail" after you've taken it. A character's list is read at the auction house, so a sale taken from the mailbox later stayed there as Sold; now opening the mailbox drops the Sold rows whose mail is gone. One still in the mailbox, or not yet delivered, stays, and so does one in a mailbox too full for the game to show every mail yet.
 - A price too long for its space (a big price on a chart's top line, or in Price Check's details) could end in a stray "|". It's now rounded to fit instead: from 1 gold up, first without copper, then without silver. The price you'd pay is never rounded.
 - A price that fell more than 99.5% showed as -100%, as if the item were free. It now shows -99%.
 - Big counts get commas: "40,223 in 1,070 listings", "7,441 prices". The posting line shows its prices with coin icons, like the rest of the window.
