@@ -66,6 +66,9 @@ local BUDGETS = {
     ["LedgerView"] = { kb = 120, ms = 2000 },
     -- The History stats block and its 14-day chart, on every redraw of the tab (2026-11-27).
     ["Ledger stats + chart"] = { kb = 10, ms = 2000 },
+    -- One mailbox read (MAIL_INBOX_UPDATE, once per mail taken during Open All): a full inbox read again
+    -- against a busy seller's remembered mail (2026-11-29; measured 38 KB).
+    ["Mail read, full inbox"] = { kb = 60, ms = 2000 },
 }
 
 --- The memory in use now, in KB, after a full collection.
@@ -215,6 +218,12 @@ local function BenchHouseLedger(items, days, maxScans)
         P.LedgerLifetime(db.ledger, profits, nil)
         P.LedgerChartDays(db.ledger.entries, profits, Synth.NOW, nil)
     end)
+    local inbox = Synth.Inbox(db, P, 100, 1000)
+    P.RecordMail(db.ledger, inbox, Synth.NOW, Synth.MAIL_WHO, Synth.MAIL_REALM)
+    Step("Mail read, full inbox", function()
+        P.RecordMail(db.ledger, inbox, Synth.NOW, Synth.MAIL_WHO, Synth.MAIL_REALM)
+        P.ForgetCollected(db, inbox, Synth.MAIL_WHO, Synth.MAIL_REALM)
+    end, #inbox .. " mails, " .. #db.ledger.seen .. " remembered")
     Step("FindByName", function() P.FindByName(house, "bench item 1", 100) end)
     Step("HouseOverview", function() P.HouseOverview(house) end)
     Step("ChartDays, every item", function()

@@ -3171,16 +3171,18 @@ end
 --- Drops the Sold rows whose money has been taken from the mail. The game keeps a sold auction
 -- on its list until its mail is taken, but the list saved here is only read at the auction
 -- house, so it would say the gold is still waiting. A sale mail remembered (ledger.seen) that
--- isn't in the mailbox now was taken: one Sold row like it goes, and the mail is marked
--- `collected` so a later look doesn't take another. A row whose mail is still there, or hasn't
--- come yet, stays. Only this character's auctions on this realm.
+-- isn't in the mailbox now was taken: one Sold row like it goes. The mail is marked `collected`
+-- at that look whether or not a row was there, so it never takes a later row: a later sale of
+-- the same stack at the same price has its own mail. A row whose mail is still there, or hasn't
+-- come yet, stays. Only this character's auctions on this realm. Call it only with the whole
+-- mailbox read: a mail missing from a part read isn't taken.
 -- @param db the saved data; changed in place
 -- @param inbox the mails in the mailbox now, from History's read: { kind, name, count, bid }
 -- @param who the character's name
 -- @param realm the realm
 -- @return how many rows were dropped
 function PriceLedger.ForgetCollected(db, inbox, who, realm)
-    if type(db.auctions) ~= "table" or type(db.ledger) ~= "table" or type(db.ledger.seen) ~= "table" then
+    if type(db.ledger) ~= "table" or type(db.ledger.seen) ~= "table" then
         return 0
     end
     -- The remembered sale mails that have left the mailbox.
@@ -3200,20 +3202,20 @@ function PriceLedger.ForgetCollected(db, inbox, who, realm)
             end
         end
     end
-    local dropped = 0
+    local dropped, used = 0, {}
     if #taken == 0 then
         return 0
     end
-    for houseKey, characters in pairs(db.auctions) do
+    for houseKey, characters in pairs(type(db.auctions) == "table" and db.auctions or {}) do
         local saved = characters[who]
         if saved and houseKey:match("^[^|]*|(.*)$") == realm then
             local kept = {}
             for _, entry in ipairs(saved.list) do
                 local gone = false
                 if entry.sold then
-                    for _, old in ipairs(taken) do
-                        if not old.collected and SaleOf(old, entry) then
-                            old.collected, gone = true, true
+                    for index, old in ipairs(taken) do
+                        if not used[index] and SaleOf(old, entry) then
+                            used[index], gone = true, true
                             break
                         end
                     end
@@ -3226,6 +3228,9 @@ function PriceLedger.ForgetCollected(db, inbox, who, realm)
             end
             saved.list = kept
         end
+    end
+    for _, old in ipairs(taken) do
+        old.collected = true
     end
     return dropped
 end

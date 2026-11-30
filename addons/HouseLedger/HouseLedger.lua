@@ -46,6 +46,12 @@ eventFrame:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED")
 eventFrame:RegisterEvent("AUCTION_HOUSE_POST_ERROR")
 -- The mailbox: the History tab reads auction house mail while it is open (reads only).
 eventFrame:RegisterEvent("MAIL_INBOX_UPDATE")
+-- The mailbox opening and closing: Blizzard's own mail window follows the interaction events;
+-- MAIL_SHOW and MAIL_CLOSED say the same, if the client sends them.
+eventFrame:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+eventFrame:RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE")
+eventFrame:RegisterEvent("MAIL_SHOW")
+eventFrame:RegisterEvent("MAIL_CLOSED")
 -- This character's auctions, asked by the Auctions tab or by Blizzard's own (read only).
 eventFrame:RegisterEvent("OWNED_AUCTIONS_UPDATED")
 -- Blizzard's favorites changed (our star or its own): redraw the stars.
@@ -149,6 +155,19 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
 
     if event == "MAIL_INBOX_UPDATE" then
         History.ReadInbox()
+        return
+    end
+
+    if event == "MAIL_SHOW" or event == "MAIL_CLOSED" then
+        History.SetMailboxOpen(event == "MAIL_SHOW")
+        return
+    end
+
+    if event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" or event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        local types = Enum and Enum.PlayerInteractionType
+        if types and arg1 == types.MailInfo then
+            History.SetMailboxOpen(event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW")
+        end
         return
     end
 
