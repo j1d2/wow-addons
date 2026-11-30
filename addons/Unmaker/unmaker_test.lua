@@ -898,7 +898,7 @@ do
     Check("opening bags doesn't open Unmaker while that setting is off", not _G.UnmakerFrame.shown)
     _G.UnmakerDB.settings.openOnBags = true
     world.callbacks["ContainerFrame.OpenBag"]()
-    Check("with Open with my bags on, it opens when there is something to disenchant", _G.UnmakerFrame.shown)
+    Check("with Open with my bags on, it opens with the bags", _G.UnmakerFrame.shown)
     local bagButton = _G.UnmakerOpenButton
     Check("the Unmaker button shows with the bags, its own frame, not the bag window's", bagButton ~= nil
         and bagButton.shown and bagButton.parent == _G.UIParent)
@@ -943,19 +943,24 @@ do
     Bags(false, "ContainerFrame.CloseBag")
     Check("and closes with the last bag window", not _G.UnmakerFrame.shown)
 
+    -- It follows the bags however the window was opened.
     _G.SlashCmdList.UNMAKER("")
     Bags(true, "ContainerFrame.OpenBag")
     Bags(false, "ContainerFrame.CloseAllBags")
-    Check("a window opened with /um stays open when the bags close", _G.UnmakerFrame.shown)
+    Check("a window opened with /um closes with the bags too", not _G.UnmakerFrame.shown)
 
-    _G.SlashCmdList.UNMAKER("")
     Bags(true, "ContainerFrame.OpenBag")
     _G.SlashCmdList.UNMAKER("")
     _G.SlashCmdList.UNMAKER("")
     Bags(false, "ContainerFrame.CloseAllBags")
-    Check("closing and opening it by hand while the bags are open keeps it open too", _G.UnmakerFrame.shown)
+    Check("closing and opening it by hand while the bags are open, it still closes with them",
+        not _G.UnmakerFrame.shown)
 
-    _G.SlashCmdList.UNMAKER("") -- closes it, so the bags open it next
+    -- The game also closes all bags when a vendor or mailbox closes: Unmaker goes with them.
+    _G.SlashCmdList.UNMAKER("")
+    Bags(false, "ContainerFrame.CloseAllBags")
+    Check("the game closing all bags closes a /um window too", not _G.UnmakerFrame.shown)
+
     Bags(true, "ContainerFrame.OpenBag")
     world.inCombat = true
     Bags(false, "ContainerFrame.CloseAllBags")
@@ -1433,12 +1438,16 @@ do
 end
 
 do
-    -- Open with my bags: only when something is checked to disenchant.
+    -- Open with my bags follows the bags whatever they hold: only kept gear, or nothing at all.
     Start({ bags = { [0] = { [1] = Gear(14, "Bound Boots", 2, { bound = true, equipLoc = "INVTYPE_FEET" }) } },
         db = { settings = { openOnBags = true } } })
-    world.bagsOpen = true
-    world.callbacks["ContainerFrame.OpenAllBags"]()
-    Check("Open with my bags stays shut when everything is kept", not _G.UnmakerFrame.shown)
+    Bags(true, "ContainerFrame.OpenAllBags")
+    Check("Open with my bags opens even when everything is kept", _G.UnmakerFrame.shown)
+    Bags(false, "ContainerFrame.CloseAllBags")
+    Check("and closes with them", not _G.UnmakerFrame.shown)
+    world.bags = {}
+    Bags(true, "ContainerFrame.OpenAllBags")
+    Check("it opens with bags holding nothing to disenchant", _G.UnmakerFrame.shown)
 end
 
 do
