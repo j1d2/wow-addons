@@ -94,9 +94,6 @@ local lootSeen = false -- a loot window opened for the current cast
 local lastError -- the game's red error text during the current attempt
 local awaitingReason = false -- a cast failed and its error text hasn't come yet
 local bagsSettled = false
--- True while the window is open because the bags opened it ("Open with my bags"), so closing
--- the bags closes it too. Opening or closing it any other way clears it.
-local openedWithBags = false
 local waited = 0
 local seenLinks
 local wanted = {} -- show or hide asked for in combat: { shown = true/false }
@@ -709,10 +706,8 @@ local function SetShown(shown)
     end
 end
 
---- Show the window if it is hidden, hide it if it is shown. A window the player opened or
--- closed by hand no longer closes with the bags.
+--- Show the window if it is hidden, hide it if it is shown.
 local function Toggle()
-    openedWithBags = false
     SetShown(not (built and frame:IsShown()))
 end
 
@@ -1327,9 +1322,17 @@ function openButton.Make()
 end
 
 
---- After the window is dropped: save where it is for this character, so it opens there after
--- a reload. Unmaker keeps the spot itself, so the frame is marked not user placed and
--- the game's own layout file doesn't move it too.
+--- The character-data key holding a view's spot: the full window and the compact view each keep
+-- their own, so switching puts the window where that view was left.
+-- @param compact true for the compact view
+-- @return "compactPosition" or "position"
+function quick.SpotKey(compact)
+    return compact and "compactPosition" or "position"
+end
+
+--- After the window is dropped: save where it is for this character and the view in use, so it
+-- opens there after a reload or a switch. Unmaker keeps the spot itself, so the frame is marked
+-- not user placed and the game's own layout file doesn't move it too.
 -- @param window the Unmaker frame
 local function SavePosition(window)
     if type(window.SetUserPlaced) == "function" then
@@ -1337,7 +1340,25 @@ local function SavePosition(window)
     end
     local point, relativeTo, relativePoint, x, y = window:GetPoint(1)
     if relativeTo == nil or relativeTo == UIParent then
-        charDB.position = R.Position(point, relativePoint, x, y) or charDB.position
+        local key = quick.SpotKey(quick.compact)
+        charDB[key] = R.Position(point, relativePoint, x, y) or charDB[key]
+    end
+end
+
+--- Puts the window at the view's saved spot. Without one, the compact view shrinks in place (its
+-- top-left corner stays) and the full window opens in the middle of the screen.
+-- @param compact true for the compact view
+-- @param left the window's left edge before the switch, or nil
+-- @param top its top edge, or nil
+function quick.Place(compact, left, top)
+    local spot = charDB[quick.SpotKey(compact)]
+    frame:ClearAllPoints()
+    if spot then
+        frame:SetPoint(spot.point, UIParent, spot.relativePoint, spot.x, spot.y)
+    elseif compact and left and top then
+        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     end
 end
 
@@ -1570,8 +1591,8 @@ function quick.BuildCompact()
     frame.compactToggle, quick.toggle = toggle, toggle
 end
 
---- Switches between the full window and the compact view, keeping the window's top-left corner
--- where it is. The window is protected (its secure buttons), so in combat the change waits for the
+--- Switches between the full window and the compact view, each at its own saved spot
+-- (quick.Place). The window is protected (its secure buttons), so in combat the change waits for the
 -- fight to end (wanted.compact).
 -- @param on true for the compact view
 function quick.SetCompact(on)
@@ -1588,15 +1609,8 @@ function quick.SetCompact(on)
     if on then
         SelectTab(1)
     end
-    local left, top = frame:GetLeft(), frame:GetTop()
-    if left and top then
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-    end
+    quick.Place(on, frame:GetLeft(), frame:GetTop())
     frame:SetSize(on and layout.COMPACT_WIDTH or layout.WIDTH, on and layout.COMPACT_HEIGHT or layout.HEIGHT)
-    if left and top then
-        SavePosition(frame)
-    end
     itemsPanel.filterRow:SetShown(not on)
     itemsPanel.header:SetShown(not on)
     selectedButton:SetShown(not on)
@@ -1740,12 +1754,7 @@ end
 local function BuildFrame()
     frame = CreateFrame("Frame", "UnmakerFrame", UIParent, "ButtonFrameTemplate")
     frame:SetSize(layout.WIDTH, layout.HEIGHT)
-    local position = charDB.position
-    if position then
-        frame:SetPoint(position.point, UIParent, position.relativePoint, position.x, position.y)
-    else
-        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    end
+    quick.Place(false)
     frame:SetClampedToScreen(true)
     frame:SetFrameStrata("HIGH")
     if type(frame.SetTitle) == "function" then
@@ -1876,7 +1885,6 @@ local function OnBagsChanged()
     if seenLinks and db.settings.openOnLoot and KnowsDisenchant() then
         for link in pairs(links) do
             if not seenLinks[link] and not worn[link] then
-                openedWithBags = false
                 SetShown(true)
                 break
             end
@@ -1885,29 +1893,23 @@ local function OnBagsChanged()
     seenLinks, quick.seenWorn = links, quick.WornLinks()
 end
 
---- When a Blizzard bag window opens: open Unmaker too if "Open and close with my bags" is on, this
--- character knows Disenchant and there is something to disenchant. A window that was already
--- open stays the player's, so it won't close with the bags.
+--- When a Blizzard bag window opens: open Unmaker too if "Open and close with my bags" is on and
+-- this character knows Disenchant, whatever the bags hold. This is its own rule: what counts as
+-- new loot is only "Open when I loot"'s business.
 local function OnBagOpened()
-    if db and db.settings.openOnBags and KnowsDisenchant() then
-        Refresh()
-        if R.NextRow(rows) and not (built and frame:IsShown()) then
-            openedWithBags = true
-            SetShown(true)
-        end
+    if db and db.settings.openOnBags and KnowsDisenchant() and not (built and frame:IsShown()) then
+        SetShown(true)
     end
 end
 
---- When a Blizzard bag window closes: close Unmaker too once the last bag window is closed, if
--- the bags opened it. It runs after the bag window has hidden, so IsAnyBagOpen already counts
--- the one closing.
+--- When the game closes a bag window, or all of them (a vendor or mailbox closing sends that too):
+-- close Unmaker once no bag window is left, however it was opened. It runs after the bag window
+-- has hidden, so IsAnyBagOpen already counts the one closing.
 local function OnBagClosed()
-    if openedWithBags and not IsAnyBagOpen() then
-        openedWithBags = false
-        -- wanted.shown: the bags opened it in combat and the fight hasn't ended yet.
-        if db.settings.openOnBags and ((built and frame:IsShown()) or wanted.shown) then
-            SetShown(false)
-        end
+    -- wanted.shown: it was opened in combat and the fight hasn't ended yet.
+    if db and db.settings.openOnBags and not IsAnyBagOpen()
+        and ((built and frame:IsShown()) or wanted.shown) then
+        SetShown(false)
     end
 end
 

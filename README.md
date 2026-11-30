@@ -170,7 +170,7 @@ Its Buy and Sell tabs switch Blizzard's tabs too, and the reverse.
 - **Open it** with `/unmaker` (or the short `/um`), or the **Unmaker** button at the bottom right of the screen (drag it anywhere).
 - **Every Uncommon, Rare and Epic** weapon and armor piece in your bags is listed, with its item level and vendor price. **Uncheck** what you want to keep; Unmaker remembers. Filter by quality and item level, and click a heading to sort.
 - **Disenchant next** disenchants the next checked item. One click or key press per item, which is Blizzard's rule. Give it a key, or put it on an action bar, from the **Settings** tab.
-- **Compact view:** the condense button in the title bar shrinks the window to the next item and its button, for a corner of your screen.
+- **Compact view:** the condense button in the title bar shrinks the window to the next item and its button, for a corner of your screen. It keeps its own spot, apart from the full window's.
 - **Epics and soulbound gear start unchecked.** Change that on the **Settings** tab.
 - **What it gives:** the **Gives** column shows each item's likely materials and their chances, and every item tooltip (bags, links, the auction house) says what it disenchants into. Once you've disenchanted 5 of a kind of item, your own results replace the guide's numbers.
 - **Stats and History tabs:** how many items you've unmade (this session, today, lifetime) on each character and all of them together, the materials you got, fun facts, and a sortable list of every recent disenchant.
