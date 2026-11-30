@@ -4,10 +4,9 @@
 # The tag must name an addon folder and match the version in its .toc, and the addon's
 # CHANGELOG.md must have a section for that version. The zip holds one folder named after the
 # addon, which players copy into Interface/AddOns: the .toc files, the files they list, the
-# icon image they name (## IconTexture), Bindings.xml if there is one, CHANGELOG.md, and the repo's LICENSE and NOTICE (Apache License
-# 2.0, section 4). Test files
-# never ship. With SOURCE_DATE_EPOCH set, every file gets that time, so one commit always
-# gives the same zip.
+# icon image they name (## IconTexture), Bindings.xml if there is one, CHANGELOG.md, and the
+# repo's LICENSE and NOTICE (Apache License 2.0, section 4). Test files never ship. With
+# SOURCE_DATE_EPOCH set, every file gets that time, so one commit always gives the same zip.
 #
 # Usage: scripts/package_addon.sh [--root DIR] <Addon-vX.Y.Z> <out dir>
 # Writes: <out dir>/<Addon>-<X.Y.Z>.zip and <out dir>/notes.md

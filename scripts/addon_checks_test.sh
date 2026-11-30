@@ -168,6 +168,13 @@ sed -i 's/^## IconTexture: .*/## IconTexture: Interface\\AddOns\\Demo\\..\\Other
 run_check toc
 if [[ $status -eq 1 && "$out" == *"names icon"* ]]; then rc=0; else rc=1; fi
 check "toc: an icon path leaving the addon is caught" "$rc"
+# A misspelled addon folder would ship no icon and bring back the red question mark.
+printf 'TGA' >"$ROOT/addons/Demo/Media/Icon.tga"
+sed -i 's/^## IconTexture: .*/## IconTexture: Interface\\AddOns\\Dmeo\\Media\\Icon/' "$ROOT/addons/Demo/Demo.toc"
+run_check toc
+if [[ $status -eq 1 && "$out" == *"names icon 'Interface/AddOns/Dmeo/Media/Icon'"* ]]; then rc=0; else rc=1; fi
+check "toc: an icon in another addon's folder is caught" "$rc"
+rm "$ROOT/addons/Demo/Media/Icon.tga"
 sed -i 's/^## IconTexture: .*/## IconTexture: Interface\\Icons\\INV_Misc_Coin_02/' "$ROOT/addons/Demo/Demo.toc"
 run_check toc
 check "toc: a game icon outside the addon passes" "$status"
