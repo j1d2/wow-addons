@@ -275,6 +275,7 @@ local function Setup(opts)
     _G.GetItemInfoInstant = function() return nil end
 
     _G.Enum = {
+        PlayerInteractionType = { Merchant = 5, MailInfo = 17 },
         AuctionHouseFilter = {
             UsableOnly = 2, PoorQuality = 6, CommonQuality = 7, UncommonQuality = 8,
             RareQuality = 9, EpicQuality = 10,
@@ -4215,7 +4216,8 @@ do
     local function Header(subject, daysLeft, quantity, link)
         return { nil, nil, "Auction House", subject, 0, 0, daysLeft, 1, false, false, false, false, false, quantity, link }
     end
-    Fire("MAIL_SHOW")
+    -- Blizzard's mail window opens on the interaction event (another interaction's says nothing).
+    Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 17)
     world.mail = {
         { header = Header("Auction won: Item 2589", 30, 50, "|Hitem:2589|h[Item 2589]|h"),
             invoice = { "buyer", "Item 2589", "A Seller", 620, 620, 0, 0, 0, 0, 0, 50 } },
@@ -4272,10 +4274,21 @@ do
     Check("auctions: once the whole mailbox is read without it, the Sold row goes", not StillSold())
     -- With the mailbox closed, what the game lists isn't the mailbox: nothing is taken.
     SoldAgain()
-    Fire("MAIL_CLOSED")
+    Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 5)
+    Fire("MAIL_INBOX_UPDATE")
+    Check("auctions: a vendor closing doesn't close the mailbox", not StillSold())
+    SoldAgain()
+    Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17)
     Fire("MAIL_INBOX_UPDATE")
     Check("auctions: a mailbox update with the mailbox closed takes nothing", StillSold())
     Fire("MAIL_SHOW")
+    Fire("MAIL_INBOX_UPDATE")
+    Check("auctions: MAIL_SHOW opens it too", not StillSold())
+    SoldAgain()
+    Fire("MAIL_CLOSED")
+    Fire("MAIL_INBOX_UPDATE")
+    Check("auctions: and MAIL_CLOSED closes it", StillSold())
+    Fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 17)
     table.insert(world.mail, 2, saleMail)
     -- In game a goblin-house return's subject ended in a number that wasn't its count, and a mail
     -- read before its attachment loaded counted 1.
