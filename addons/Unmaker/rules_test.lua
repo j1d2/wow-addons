@@ -76,6 +76,16 @@ do
     }) do
         Check("a damaged saved position is dropped: " .. why, R.EnsureCharDB({ position = broken }).position == nil)
     end
+    local spot = { point = "TOPLEFT", relativePoint = "TOPLEFT", x = 120.5, y = -80 }
+    charDB = R.EnsureCharDB({ compact = true, position = spot })
+    Check("left compact before the two spots: the one spot becomes the compact spot", charDB.position == nil
+        and charDB.compactPosition ~= nil and charDB.compactPosition.x == 120.5)
+    charDB = R.EnsureCharDB({ position = spot })
+    Check("left full: it stays the full spot", charDB.position ~= nil and charDB.compactPosition == nil)
+    charDB = R.EnsureCharDB({ compact = true, position = spot,
+        compactPosition = { point = "CENTER", relativePoint = "CENTER", x = 1, y = 2 } })
+    Check("with both spots saved, neither moves", charDB.position.x == 120.5 and charDB.compactPosition.x == 1)
+    Check("a damaged compact spot is dropped", R.EnsureCharDB({ compactPosition = "TOPLEFT" }).compactPosition == nil)
     local position = R.Position("BOTTOMRIGHT", "BOTTOMRIGHT", -10, 20)
     Check("a dropped window's anchor becomes a position", position ~= nil and position.point == "BOTTOMRIGHT"
         and position.relativePoint == "BOTTOMRIGHT" and position.x == -10 and position.y == 20)
