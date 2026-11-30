@@ -95,14 +95,12 @@ local function LeftText(seconds)
     return "under 1m"
 end
 
---- The Left cell: time left (orange when it ends soon), or Sold, or Ended.
+--- The Left cell: time left (orange when it ends soon), or Sold.
 -- @param row a row from PriceLedger.OwnedView
 -- @return the text and its color
 local function LeftCell(row)
     if row.sold then
         return "Sold", GREEN
-    elseif row.ended then
-        return "Ended", GREY
     elseif row.left == nil then
         return "-", GREY
     end

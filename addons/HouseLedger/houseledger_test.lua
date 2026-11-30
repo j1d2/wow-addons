@@ -4827,16 +4827,21 @@ do
     panel:GetScript("OnMouseWheel")(panel, -1)
     Check("auctions: the wheel moves the list, sending nothing", panel.rows[1].cells.left.text ~= "under 1m"
         and (world.ownedQueries or 0) + (world.blizzardOwnedQueries or 0) == 1)
+    -- One that has run out isn't on the house any more: the next time the tab is drawn (here,
+    -- opened again before the house answers) it has left the list.
+    panel:GetScript("OnMouseWheel")(panel, 10)
+    Check("auctions: the soonest to end is first", panel.rows[1].cells.left.text == "under 1m")
     world.now = world.now + 100
+    Click("Buy")
+    Click("Auctions")
+    panel:GetScript("OnMouseWheel")(panel, 10)
+    local top = panel.rows[1].cells.left.text
     panel:GetScript("OnMouseWheel")(panel, -10)
-    local ended
+    local bottom = ""
     for _, row in ipairs(panel.rows) do
-        if row.shown and row.cells.left.text == "Ended" then
-            ended = row
-        end
+        bottom = row.shown and row.cells.left.text or bottom
     end
-    Check("auctions: one that has run out shows as ended, at the end of the list", ended ~= nil
-        and ended == panel.rows[#panel.rows])
+    Check("auctions: one that has run out leaves the list", top == "28m" and bottom ~= "Ended" and bottom ~= "0m")
 end
 
 -- On a wide window History shows Who, second, right after When.
