@@ -3248,9 +3248,10 @@ function PriceLedger.OwnedCharacters(db, houseKey)
     return names
 end
 
---- The rows the tab shows: one character's saved auctions, or every character's, each with who,
--- the seconds left and whether it has ended since it was read. Soonest to end first; sold and
--- ended ones last.
+--- The rows the tab shows: one character's saved auctions, or every character's, each with who
+-- and the seconds left. Soonest to end first; sold ones last. An open auction past its end isn't
+-- on the house any more (it sold or came back in the mail), so it's left out until the house's
+-- next answer replaces the saved list; the saved row itself is kept as it was.
 -- @param db the saved data
 -- @param houseKey the house
 -- @param who a character's name, or nil for all
@@ -3261,24 +3262,21 @@ function PriceLedger.OwnedView(db, houseKey, who, now)
     for name, saved in pairs(type(db.auctions) == "table" and db.auctions[houseKey] or {}) do
         if who == nil or who == name then
             for _, entry in ipairs(saved.list) do
-                local row = { who = name, seenAt = saved.time }
-                for key, value in pairs(entry) do
-                    row[key] = value
+                if entry.sold or entry.endsAt == nil or entry.endsAt > now then
+                    local row = { who = name, seenAt = saved.time }
+                    for key, value in pairs(entry) do
+                        row[key] = value
+                    end
+                    row.unit, row.total = PriceLedger.OwnedPrice(entry)
+                    row.left = entry.endsAt and entry.endsAt - now or nil
+                    rows[#rows + 1] = row
                 end
-                row.unit, row.total = PriceLedger.OwnedPrice(entry)
-                if entry.endsAt then
-                    row.left = math.max(0, entry.endsAt - now)
-                    row.ended = row.left == 0 or nil
-                end
-                rows[#rows + 1] = row
             end
         end
     end
-    --- Sort key: open auctions by time left, then ended, then sold.
+    --- Sort key: open auctions by time left, then sold.
     local function Rank(row)
         if row.sold then
-            return 3, 0
-        elseif row.ended then
             return 2, 0
         end
         return 1, row.left or math.huge
@@ -3333,7 +3331,7 @@ function PriceLedger.OwnedTotals(rows, cut)
         local total = row.total or 0 -- a bid-only auction counts, with no buyout to add
         if row.sold then
             totals.sold, totals.soldValue = totals.sold + 1, totals.soldValue + total
-        elseif not row.ended then
+        else
             totals.active, totals.value = totals.active + 1, totals.value + total
         end
     end

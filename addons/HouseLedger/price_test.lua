@@ -2049,9 +2049,17 @@ do
     Check("owned: all characters, soonest to end first, sold at the end", #rows == 4 and rows[1].itemID == 2589
         and rows[1].left == 2600 and rows[2].who == "Tam Reed" and rows[4].sold)
     Check("owned: one character only", #P.OwnedView(db, "Horde|R", "Tam Reed", 2000) == 1)
+    -- Past its end an auction isn't on the house any more (it sold or came back in the mail): it's
+    -- left out until the house's next answer, and its saved row is kept as it was.
+    local before = #rows
     rows = P.OwnedView(db, "Horde|R", "Mira Stone", 5000)
-    Check("owned: past its end it has ended (sold or back in the mail), after the open ones", rows[1].itemID == 2575
-        and rows[2].itemID == 2589 and rows[2].ended == true and rows[2].left == 0)
+    local open = 0
+    for _, row in ipairs(rows) do
+        open = open + ((not row.sold and row.itemID == 2589) and 1 or 0)
+    end
+    Check("owned: past its end it's left out; the saved list keeps it", open == 0 and before == 4 and #rows == 2
+        and rows[1].itemID == 2575 and #db.auctions["Horde|R"]["Mira Stone"].list == 3)
+    Check("owned: and it's not in the totals", P.OwnedTotals(rows, nil).active == 1)
 
     -- Compared with the last scan's cheapest and the 7-day typical price.
     local house = { items = { [2589] = { unit = 22 }, [2575] = { unit = 6000 } } }
