@@ -1895,9 +1895,11 @@ end
 
 --- When a Blizzard bag window opens: open Unmaker too if "Open and close with my bags" is on and
 -- this character knows Disenchant, whatever the bags hold. This is its own rule: what counts as
--- new loot is only "Open when I loot"'s business.
+-- new loot is only "Open when I loot"'s business. A close still waiting for the fight to end
+-- (wanted.shown false: the bags closed in combat) is called off too.
 local function OnBagOpened()
-    if db and db.settings.openOnBags and KnowsDisenchant() and not (built and frame:IsShown()) then
+    if db and db.settings.openOnBags and KnowsDisenchant()
+        and (not (built and frame:IsShown()) or wanted.shown == false) then
         SetShown(true)
     end
 end

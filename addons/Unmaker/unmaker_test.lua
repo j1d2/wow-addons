@@ -977,6 +977,16 @@ do
     Fire("PLAYER_REGEN_ENABLED")
     Check("bags opened and closed in one fight leave it closed after", not _G.UnmakerFrame.shown)
 
+    -- Open with the bags, then the bags closed and opened again in one fight: it stays open after.
+    Bags(true, "ContainerFrame.OpenAllBags")
+    world.inCombat = true
+    Bags(false, "ContainerFrame.CloseAllBags")
+    Bags(true, "ContainerFrame.OpenAllBags")
+    world.inCombat = false
+    Fire("PLAYER_REGEN_ENABLED")
+    Check("bags closed and opened again in one fight leave it open after", _G.UnmakerFrame.shown)
+    Bags(false, "ContainerFrame.CloseAllBags")
+
     -- The backpack button shows and hides the combined bag window with no bag event.
     local combined = _G.ContainerFrameCombinedBags
     world.bagsOpen = true
