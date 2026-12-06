@@ -127,11 +127,8 @@ function R.EnsureCharDB(charDB)
     end
     charDB.version = R.CHAR_DB_VERSION
     charDB.compact = charDB.compact == true or nil
-    -- Before the compact view had a spot of its own, one position held whichever view was in use:
-    -- left compact, it is the compact spot, and the full window opens in the middle until moved.
-    if charDB.compact and charDB.position and charDB.compactPosition == nil then
-        charDB.compactPosition, charDB.position = charDB.position, nil
-    end
+    -- `position` is always the full window's spot and `compactPosition` the compact view's: each
+    -- is kept as saved. (No release saved the compact view in `position`, so nothing moves.)
     for _, key in ipairs({ "position", "compactPosition" }) do
         local position = charDB[key]
         charDB[key] = type(position) == "table"
