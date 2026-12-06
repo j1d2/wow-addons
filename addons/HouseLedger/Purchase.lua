@@ -683,7 +683,8 @@ function Purchase.Tick()
     if buy == nil then
         return
     end
-    if buy.step == "quoted" and C_AuctionHouse.GetQuoteDurationRemaining() <= 0 then
+    local quoteLeft = buy.step == "quoted" and C_AuctionHouse.GetQuoteDurationRemaining()
+    if type(quoteLeft) == "number" and quoteLeft <= 0 then
         DropQuote()
         EndBuy("The price quote ran out. Nothing was bought. Click Buy to ask again.")
     elseif buy.step == "quoting" and U.Clock() - buy.sentAt >= NO_ANSWER_WAIT then
