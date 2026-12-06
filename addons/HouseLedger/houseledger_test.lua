@@ -385,6 +385,8 @@ local function Setup(opts)
         -- A dropped item's bag slot: gone once world.itemGone is set.
         DoesItemExist = function(location) return location ~= nil and not world.itemGone end,
         GetItemID = function(location) return world.itemMoved and 1 or location.itemID end,
+        -- The exact copy in a slot: world.slotGUID stands for another copy of the same item there.
+        GetItemGUID = function(location) return world.slotGUID or ("Item-" .. tostring(location.itemID)) end,
         -- The item cache: world.itemInfo[itemID] = { name, quality, level }, or nil until loaded.
         GetItemInfo = function(itemID)
             world.itemInfoCalls = (world.itemInfoCalls or 0) + 1
@@ -3710,6 +3712,10 @@ do
     Check("a small rise: shows it and needs Confirm", panel.buyButton.text == "Confirm" and panel.buyButton.enabled
         and StatusLine():find("went up by <money 30>", 1, true) and BuyCalls("confirm") == 0)
     Press(panel.buyButton)
+    Check("a click as the price comes is the Buy double click: ignored", BuyCalls("confirm") == 0
+        and panel.buyButton.text == "Confirm")
+    world.now = world.now + 1
+    Press(panel.buyButton)
     Check("Confirm buys at the house's price", BuyCalls("confirm") == 1 and world.buys[#world.buys].quantity == 50)
     Check("then locks", panel.buyButton.text == "Buying..." and panel.buyButton.enabled == false)
     Press(panel.buyButton)
@@ -3741,12 +3747,14 @@ do
     Check("gone: says so", panel.buyButton.text == "Buy" and StatusLine():find("gone", 1, true))
     Press(panel.buyButton)
     Fire("COMMODITY_PRICE_UPDATED", 12, 620)
+    world.now = world.now + 1 -- a moment to read the price before Confirm
     Press(panel.buyButton)
     Fire("COMMODITY_PURCHASE_FAILED")
     Check("failed: nothing bought", panel.buyButton.text == "Buy" and StatusLine():find("Nothing was bought", 1, true))
     local confirms = BuyCalls("confirm")
     Press(panel.buyButton)
     Fire("COMMODITY_PRICE_UPDATED", 12, 620)
+    world.now = world.now + 1 -- a moment to read the price before Confirm
     Press(panel.buyButton)
     Advance(11)
     Check("no answer: stays locked, so a late answer can't let a second buy through",
@@ -3849,6 +3857,9 @@ do
     rows[1]:GetScript("OnClick")(rows[1])
     Press(panel.buyButton)
     Press(panel.buyButton)
+    Check("a double click on Buy doesn't confirm too", BuyCalls("bid") == 0 and panel.buyButton.text == "Confirm")
+    world.now = world.now + 1
+    Press(panel.buyButton)
     Check("Confirm buys that listing at its buyout", BuyCalls("bid") == 1 and world.buys[1].auctionID == 12
         and world.buys[1].amount == 300 and panel.buyButton.text == "Buying...")
     Press(panel.buyButton)
@@ -3860,6 +3871,7 @@ do
         and rows[1].priceText.text == "<money 500>" and not rows[2].shown)
     rows[1]:GetScript("OnClick")(rows[1])
     Press(panel.buyButton)
+    world.now = world.now + 1 -- a moment to read the price before Confirm
     Press(panel.buyButton)
     Fire("AUCTION_HOUSE_SHOW_ERROR", 3)
     Check("the house refuses: nothing bought, and the listing stays", StatusLine():find("Nothing was bought", 1, true)
@@ -3898,6 +3910,7 @@ do
     Fire("COMMODITY_PRICE_UPDATED", 12, 620)
     Check("a later answer at the shown price still waits: only the first answer can buy by itself",
         BuyCalls("confirm") == 1 and panel.buyButton.text == "Confirm")
+    world.now = world.now + 1 -- a moment to read the price before Confirm
     Press(panel.buyButton)
     Check("and Confirm then buys", BuyCalls("confirm") == 2)
     Fire("COMMODITY_PURCHASE_SUCCEEDED")
@@ -3905,6 +3918,7 @@ do
     Fire("COMMODITY_PRICE_UPDATED", 3, 600)
     Check("a quote whose unit price doesn't fit our amount isn't ours to buy: it waits", BuyCalls("confirm") == 2
         and panel.buyButton.text == "Confirm")
+    world.now = world.now + 1 -- a moment to read the price before Confirm
     Press(panel.buyButton)
     Check("Confirm buys it", BuyCalls("confirm") == 3)
     Fire("COMMODITY_PURCHASE_SUCCEEDED")
@@ -4141,6 +4155,7 @@ do
     world.now = world.now + 1
     Press(panel.rowBuyButton)
     Check("Buy asks to confirm that price", StatusLine():find("Buy " .. rod .. " for <money 1300>?", 1, true))
+    world.now = world.now + 1 -- a moment to read the price before Confirm
     Press(panel.rowBuyButton)
     Check("Confirm pays the listing's buyout", world.buys[1].kind == "bid" and world.buys[1].amount == 1300)
 end
@@ -4202,6 +4217,7 @@ do
     Type(buyPanel.qtyBox, "50")
     Press(buyPanel.buyButton)
     Fire("COMMODITY_PRICE_UPDATED", 12, 620)
+    world.now = world.now + 1 -- a moment to read the price before Confirm
     Press(buyPanel.buyButton)
     Fire("COMMODITY_PURCHASE_SUCCEEDED")
     local entries = HouseLedgerDB.ledger.entries
@@ -4399,6 +4415,9 @@ do
     Check("post: a change means a fresh look: back to Post", panel.postButton.text == "Post" and #world.posts == 0)
     Press(panel.postButton)
     Press(panel.postButton)
+    Check("post: a double click on Post doesn't confirm too", #world.posts == 0 and panel.postButton.text == "Confirm")
+    world.now = world.now + 1
+    Press(panel.postButton)
     Check("post: Confirm posts once, with the player's price and amount", #world.posts == 1
         and world.posts[1].kind == "commodity" and world.posts[1].price == 97 and world.posts[1].quantity == 60
         and world.posts[1].duration == 2 and panel.postButton.text == "Posting..." and not panel.postButton.enabled)
@@ -4418,6 +4437,10 @@ do
     Press(panel.postButton)
     Check("post: a risky price asks first, saying why", #world.posts == 1 and panel.postButton.text == "Post anyway"
         and SellStatus():find("under half the usual price", 1, true))
+    Press(panel.postButton)
+    Check("post: a double click on Post doesn't post anyway", #world.posts == 1
+        and panel.postButton.text == "Post anyway")
+    world.now = world.now + 1
     Press(panel.postButton)
     Check("post: the warning click counts as the confirm: the next click posts", #world.posts == 2
         and world.posts[2].price == 30)
@@ -4492,6 +4515,11 @@ do
     Check("post: gear goes 1c under the cheapest that isn't yours, one copy per post", boxes.copper.text == "99"
         and boxes.silver.text == "8" and not panel.qtyBox.shown and panel.qtyLabel.text == "One copy per post")
     local posts = #world.posts
+    world.slotGUID = "Item-another-copy"
+    Press(panel.postButton)
+    Check("post: another copy of that gear in its slot (a bag sort) isn't posted at this one's price",
+        #world.posts == posts and SellStatus():find("moved in your bags", 1, true))
+    world.slotGUID = nil
     Press(panel.postButton)
     Check("post: gear posts one copy at a buyout, no bid", #world.posts == posts + 1
         and world.posts[#world.posts].kind == "item" and world.posts[#world.posts].quantity == 1

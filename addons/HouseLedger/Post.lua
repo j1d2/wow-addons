@@ -22,11 +22,17 @@ local DEFAULT_DURATION = 2
 -- After a post is sent with no answer this long (seconds), it is taken as posted: whether the
 -- house answers a post with AUCTION_HOUSE_AUCTION_CREATED on Forever isn't known yet.
 local POST_ANSWER_WAIT = 5
+-- A click this soon (seconds) after Post turned into Confirm or Post anyway is the Post double
+-- click: ignored, so the warning or the price is shown before anything is posted.
+local CONFIRM_GUARD = 0.5
 local COPPER_PER_SILVER, COPPER_PER_GOLD = 100, 10000
 
 -- The item on the Sell slot (Sell's pending item: itemID, name, commodity, location), its
 -- listings cheapest first, and whether the price was filled in for it already.
 local item
+-- For gear, the exact copy dropped (its GUID): another copy of the same item (another suffix or
+-- item level) sorted into that bag slot must not go up at this one's price. Stackables have none.
+local itemGUID
 local tiers = {}
 local prefilled = false
 -- The post under way: { step = "warned" | "confirm" | "posting" | "needsConfirm", args, ... }.
@@ -79,12 +85,24 @@ local function SetPrice(copper)
     boxes.copper:SetText(tostring(copper % COPPER_PER_SILVER))
 end
 
---- Whether the dropped item is still in its bag slot. A posted copy (or a whole posted stack)
--- leaves the slot empty, and the game's deposit and count calls throw on an empty slot.
+--- The exact copy in a bag slot (its GUID), or nil when the slot is empty.
+-- @param location the slot's ItemLocation
+-- @return the GUID, or nil
+local function SlotGUID(location)
+    if location == nil or not C_Item.DoesItemExist(location) then
+        return nil
+    end
+    return C_Item.GetItemGUID(location)
+end
+
+--- Whether the dropped item is still in its bag slot: the same item, and for gear the same copy.
+-- A posted copy (or a whole posted stack) leaves the slot empty, and the game's deposit and count
+-- calls throw on an empty slot.
 -- @return true while the slot holds the item
 local function ItemThere()
     return item ~= nil and item.location ~= nil and C_Item.DoesItemExist(item.location)
         and C_Item.GetItemID(item.location) == item.itemID
+        and (itemGUID == nil or SlotGUID(item.location) == itemGUID)
 end
 
 --- How many of the item are in the bags to post, or 0.
@@ -217,6 +235,7 @@ end
 -- @param pending Sell's pending item, or nil
 function Post.OnNewItem(pending)
     item, tiers, prefilled, post = pending, {}, false, nil
+    itemGUID = item and not item.commodity and SlotGUID(item.location) or nil
     if ui.postPanel == nil then
         return
     end
@@ -268,7 +287,7 @@ local function Blocked()
         return "Open the auction house first."
     elseif item == nil or item.location == nil then
         return "Drop the item on the slot to post it."
-    elseif not C_Item.DoesItemExist(item.location) or C_Item.GetItemID(item.location) ~= item.itemID then
+    elseif not ItemThere() then
         return "That item has moved in your bags. Drop it on the slot again."
     elseif Quantity() < 1 or Quantity() > Available() then
         return string.format("You have %d to post.", Available())
@@ -287,7 +306,7 @@ local function Send()
     -- How many were in the bags before: a post that went up takes them out.
     post = { step = "posting", sentAt = U.Clock(), itemID = item.itemID, name = item.name, price = price,
         quantity = quantity, commodity = item.commodity, location = item.location, duration = duration,
-        before = Available() }
+        before = Available(), guid = itemGUID }
     local needsConfirmation
     if item.commodity then
         needsConfirmation = C_AuctionHouse.PostCommodity(item.location, duration, quantity, price) -- reviewed: the player's own Post click posts this stack
@@ -333,17 +352,20 @@ function Post.OnPostClick()
     if step == nil then
         local warnings = Warnings()
         if #warnings > 0 then
-            post = { step = "warned" }
+            post = { step = "warned", readyAt = U.Clock() }
             Sell.SetStatus("Check the price: it is " .. table.concat(warnings, ", and ") .. ". Click Post anyway to post.")
             RefreshButton()
             return
         end
         if HouseLedgerDB.settings.confirmPosts then
-            post = { step = "confirm" }
+            post = { step = "confirm", readyAt = U.Clock() }
             Sell.SetStatus(PostLine() .. " Click Confirm.")
             RefreshButton()
             return
         end
+    end
+    if post and post.readyAt and U.Clock() - post.readyAt < CONFIRM_GUARD then
+        return
     end
     -- The warning click counts as the confirm: never a third click.
     Send()
@@ -395,6 +417,7 @@ end
 local function LeftTheBags()
     if not post.commodity then
         return not C_Item.DoesItemExist(post.location) or C_Item.GetItemID(post.location) ~= post.itemID
+            or (post.guid ~= nil and SlotGUID(post.location) ~= post.guid)
     end
     return post.before - Available() >= post.quantity
 end
