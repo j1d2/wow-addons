@@ -4482,16 +4482,32 @@ do
     Press(panel.postButton)
     world.postTakes = false
     Check("post: Confirm off: one click posts", #world.posts == 3 and world.posts[3].price == 99)
+    -- In game (2026-12-06) the house answered gear and stack posts with AUCTION_HOUSE_AUCTION_CREATED,
+    -- so only an answer ends a post: a guess from the bags could unlock a post that still lands.
     world.now = world.now + 6
     MainFrame():GetScript("OnUpdate")(MainFrame(), 6)
-    Check("post: no answer, but the items left the bags: posted, and remembered", panel.postButton.text == "Post"
+    Check("post: no answer after 5 s: still locked, even with the items gone from the bags, and says so",
+        panel.postButton.text == "Posting..." and not panel.postButton.enabled
+        and SellStatus():find("No answer from the house yet", 1, true)
+        and HouseLedgerDB.lastPosts["Alliance|TestRealm"][2589][1] == 97)
+    local sent = #world.posts
+    Press(panel.postButton)
+    Check("post: a click while the answer is late sends nothing", #world.posts == sent)
+    Fire("AUCTION_HOUSE_SHOW_ERROR", 3)
+    Check("post: a late post isn't ended by another error (a refused buy)", panel.postButton.text == "Posting...")
+    Fire("AUCTION_HOUSE_AUCTION_CREATED", 76)
+    Check("post: the late answer ends it: posted, and remembered", panel.postButton.text == "Post"
         and SellStatus():find("Posted 20", 1, true) and HouseLedgerDB.lastPosts["Alliance|TestRealm"][2589][1] == 99)
     Type(boxes.copper, "95")
     Press(panel.postButton)
     world.now = world.now + 6
     MainFrame():GetScript("OnUpdate")(MainFrame(), 6)
-    Check("post: no answer and still in the bags: not called posted, not remembered",
-        SellStatus():find("may not have posted", 1, true) and HouseLedgerDB.lastPosts["Alliance|TestRealm"][2589][1] == 99)
+    Drop({ itemID = 2589, commodity = true, count = 60 })
+    Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
+    Check("post: dropping the item again lets a late post go", panel.postButton.text == "Post"
+        and panel.postButton.enabled)
+    world.now = world.now + 1
+    Type(boxes.copper, "95")
     Press(panel.postButton)
     Fire("AUCTION_HOUSE_SHOW_ERROR", 3)
     Check("post: the house's error while posting: refused", SellStatus():find("refused", 1, true)
@@ -4503,7 +4519,8 @@ do
         and SellStatus():find("The game asks", 1, true))
     world.postNeedsConfirm = false
     world.itemMoved = true
-    local sent = #world.posts
+    world.now = world.now + 1
+    sent = #world.posts
     Press(panel.postButton)
     Check("post: the game's Confirm still checks the item first", #world.posts == sent
         and SellStatus():find("moved in your bags", 1, true))
@@ -4513,6 +4530,11 @@ do
     world.postNeedsConfirm = true
     Press(panel.postButton)
     world.postNeedsConfirm = false
+    sent = #world.posts
+    Press(panel.postButton)
+    Check("post: a double click doesn't confirm the game's step at once", #world.posts == sent
+        and panel.postButton.text == "Confirm")
+    world.now = world.now + 1
     Press(panel.postButton)
     Check("post: and the next click confirms it", world.posts[#world.posts].kind == "confirm"
         and world.posts[#world.posts].price == 96)
@@ -5299,6 +5321,46 @@ do
     local pcRows = _G.HouseLedgerPriceCheck.rows
     Check("Price Check: a favorite has Blizzard's star before its name, away from the house",
         pcRows[1].nameText.text:find("auctionhouse-icon-favorite", 1, true) ~= nil)
+end
+
+-- A HouseLedger buy, and a smaller buy of the same item from Blizzard's window, in a mailbox the
+-- game hasn't fully loaded: the small mail mustn't take part of HouseLedger's buy, or the buy's
+-- own mail would later count again.
+do
+    Setup()
+    Load()
+    _G.AUCTION_WON_MAIL_SUBJECT = "Auction won: %s"
+    local function Header(subject, daysLeft, quantity)
+        return { nil, nil, "Auction House", subject, 0, 0, daysLeft, 1, false, false, false, false, false, quantity,
+            "|Hitem:2589|h[Item 2589]|h" }
+    end
+    local mine = HouseLedgerPrice.RecordBuy(HouseLedgerDB.ledger, { time = world.now, who = "Tester Vale",
+        realm = "Vale", itemID = 2589, name = "Item 2589", count = 20, bid = 2000 })
+    local small = { header = Header("Auction won: Item 2589", 30, 5),
+        invoice = { "buyer", "Item 2589", "A Seller", 600, 600, 0, 0, 0, 0, 0, 5 } }
+    local own = { header = Header("Auction won: Item 2589", 30, 20),
+        invoice = { "buyer", "Item 2589", "A Seller", 2000, 2000, 0, 0, 0, 0, 0, 20 } }
+    local function Bought()
+        local count = 0
+        for _, entry in ipairs(HouseLedgerDB.ledger.entries) do
+            count = count + (entry.kind == "bought" and entry.count or 0)
+        end
+        return count
+    end
+    Fire("MAIL_SHOW")
+    world.mail, world.mailTotal = { small }, 2
+    Fire("MAIL_INBOX_UPDATE")
+    Check("history: with mail not loaded yet, a smaller buy doesn't take part of HouseLedger's",
+        mine.open == 20 and Bought() == 20)
+    world.mail, world.mailTotal = { small, { header = Header("Auction won: Item 2589", 30, 20) } }, nil
+    Fire("MAIL_INBOX_UPDATE")
+    Check("history: nor with a won mail whose invoice isn't in yet", mine.open == 20 and Bought() == 20)
+    world.mail = { small, own }
+    Fire("MAIL_INBOX_UPDATE")
+    Check("history: the whole mailbox: the buy takes its own mail, the other is added once",
+        mine.open == 0 and Bought() == 25)
+    Fire("MAIL_INBOX_UPDATE")
+    Check("history: and looking again adds nothing", Bought() == 25)
 end
 
 if failed > 0 then

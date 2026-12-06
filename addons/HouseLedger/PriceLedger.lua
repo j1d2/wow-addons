@@ -2680,11 +2680,14 @@ end
 -- an older buy whose mail was never seen can't take a later one. First the mails that are a whole
 -- buy (same count and money), so a buy of the same item in Blizzard's window, listed before ours,
 -- isn't taken for it; then the parts of a buy split over several mails, never more than is open.
+-- Parts only from a complete look: with the buy's own mail missing, a smaller buy of the same item
+-- would take its place.
 -- @param entries the history's entries; `open` changed in place
 -- @param mails the new mails of this look
 -- @param who the character
+-- @param complete false when the look may be missing mail
 -- @return set of the mails that were matched
-local function MatchBuys(entries, mails, who)
+local function MatchBuys(entries, mails, who, complete)
     local matched = {}
     local function Match(whole)
         for _, mail in ipairs(mails) do
@@ -2702,21 +2705,43 @@ local function MatchBuys(entries, mails, who)
         end
     end
     Match(true)
-    Match(false)
+    if complete then
+        Match(false)
+    end
     return matched
+end
+
+--- Whether a bought mail may be part of a HouseLedger buy still waiting for its mail.
+-- @param entries the history's entries
+-- @param mail a bought mail
+-- @param who the character
+-- @return true or false
+local function MaybeOpenBuy(entries, mail, who)
+    local came = mail.expires - PriceLedger.MAIL_LIFE
+    for _, entry in ipairs(entries) do
+        if entry.source == "hl" and entry.who == who and (entry.open or 0) > 0 and SameItem(entry, mail)
+            and math.abs(came - entry.time) <= PriceLedger.MAIL_SAME_EXPIRY then
+            return true
+        end
+    end
+    return false
 end
 
 --- Records the auction house mail in one look at a character's mailbox. Each mail counts once,
 -- however often the mailbox is looked at: identical mails in one look count apart. A bought mail
 -- for a buy HouseLedger already recorded is matched to it (MatchBuys) instead of added.
--- Remembered mails are forgotten a day past their expiry.
+-- Remembered mails are forgotten a day past their expiry. On an incomplete look (complete =
+-- false: not every mail loaded, or one's invoice not in yet), a bought mail that may be part of
+-- an open HouseLedger buy is left for a complete look: not matched in part, added or remembered.
 -- @param ledger the history; changed in place
 -- @param mails list of { kind, name, itemID?, count, bid, deposit?, cut?, expires }
 -- @param now the time
 -- @param who the character's name
 -- @param realm the realm
+-- @param complete false when the look may be missing mail (nil counts as complete)
 -- @return how many entries were added
-function PriceLedger.RecordMail(ledger, mails, now, who, realm)
+function PriceLedger.RecordMail(ledger, mails, now, who, realm, complete)
+    complete = complete ~= false
     local used, added, fresh = {}, 0, {}
     -- First the mails whose expiry is as remembered.
     for _, mail in ipairs(mails) do
@@ -2745,15 +2770,19 @@ function PriceLedger.RecordMail(ledger, mails, now, who, realm)
             end
         end
         if not known then
-            ledger.seen[#ledger.seen + 1] = { who = who, kind = mail.kind, name = mail.name, count = mail.count,
-                bid = mail.bid, expires = mail.expires }
-            used[#ledger.seen] = true
             new[#new + 1] = mail
         end
     end
-    local matched = MatchBuys(ledger.entries, new, who)
+    -- New mails are remembered only now, so one left for a complete look is read again then.
+    local matched = MatchBuys(ledger.entries, new, who, complete)
     for _, mail in ipairs(new) do
-        if not matched[mail] then
+        local wait = not matched[mail] and not complete and mail.kind == "bought"
+            and MaybeOpenBuy(ledger.entries, mail, who)
+        if not wait then
+            ledger.seen[#ledger.seen + 1] = { who = who, kind = mail.kind, name = mail.name, count = mail.count,
+                bid = mail.bid, expires = mail.expires }
+        end
+        if not wait and not matched[mail] then
             -- About when the mail came: its expiry less a mail's life, never later than now.
             AddEntry(ledger, { time = math.min(now, mail.expires - PriceLedger.MAIL_LIFE), who = who,
                 realm = realm, kind = mail.kind, itemID = mail.itemID, name = mail.name, count = mail.count,
