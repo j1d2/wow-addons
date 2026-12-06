@@ -4475,16 +4475,32 @@ do
     Press(panel.postButton)
     world.postTakes = false
     Check("post: Confirm off: one click posts", #world.posts == 3 and world.posts[3].price == 99)
+    -- In game (2026-12-06) the house answered gear and stack posts with AUCTION_HOUSE_AUCTION_CREATED,
+    -- so only an answer ends a post: a guess from the bags could unlock a post that still lands.
     world.now = world.now + 6
     MainFrame():GetScript("OnUpdate")(MainFrame(), 6)
-    Check("post: no answer, but the items left the bags: posted, and remembered", panel.postButton.text == "Post"
+    Check("post: no answer after 5 s: still locked, even with the items gone from the bags, and says so",
+        panel.postButton.text == "Posting..." and not panel.postButton.enabled
+        and SellStatus():find("No answer from the house yet", 1, true)
+        and HouseLedgerDB.lastPosts["Alliance|TestRealm"][2589][1] == 97)
+    local sent = #world.posts
+    Press(panel.postButton)
+    Check("post: a click while the answer is late sends nothing", #world.posts == sent)
+    Fire("AUCTION_HOUSE_SHOW_ERROR", 3)
+    Check("post: a late post isn't ended by another error (a refused buy)", panel.postButton.text == "Posting...")
+    Fire("AUCTION_HOUSE_AUCTION_CREATED", 76)
+    Check("post: the late answer ends it: posted, and remembered", panel.postButton.text == "Post"
         and SellStatus():find("Posted 20", 1, true) and HouseLedgerDB.lastPosts["Alliance|TestRealm"][2589][1] == 99)
     Type(boxes.copper, "95")
     Press(panel.postButton)
     world.now = world.now + 6
     MainFrame():GetScript("OnUpdate")(MainFrame(), 6)
-    Check("post: no answer and still in the bags: not called posted, not remembered",
-        SellStatus():find("may not have posted", 1, true) and HouseLedgerDB.lastPosts["Alliance|TestRealm"][2589][1] == 99)
+    Drop({ itemID = 2589, commodity = true, count = 60 })
+    Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
+    Check("post: dropping the item again lets a late post go", panel.postButton.text == "Post"
+        and panel.postButton.enabled)
+    world.now = world.now + 1
+    Type(boxes.copper, "95")
     Press(panel.postButton)
     Fire("AUCTION_HOUSE_SHOW_ERROR", 3)
     Check("post: the house's error while posting: refused", SellStatus():find("refused", 1, true)
@@ -4496,7 +4512,8 @@ do
         and SellStatus():find("The game asks", 1, true))
     world.postNeedsConfirm = false
     world.itemMoved = true
-    local sent = #world.posts
+    world.now = world.now + 1
+    sent = #world.posts
     Press(panel.postButton)
     Check("post: the game's Confirm still checks the item first", #world.posts == sent
         and SellStatus():find("moved in your bags", 1, true))
@@ -4506,6 +4523,11 @@ do
     world.postNeedsConfirm = true
     Press(panel.postButton)
     world.postNeedsConfirm = false
+    sent = #world.posts
+    Press(panel.postButton)
+    Check("post: a double click doesn't confirm the game's step at once", #world.posts == sent
+        and panel.postButton.text == "Confirm")
+    world.now = world.now + 1
     Press(panel.postButton)
     Check("post: and the next click confirms it", world.posts[#world.posts].kind == "confirm"
         and world.posts[#world.posts].price == 96)
