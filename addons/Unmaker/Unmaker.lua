@@ -24,7 +24,7 @@ local BAGS = { 0, 1, 2, 3, 4 } -- the backpack and four bags; the reagent bag ho
 local layout = {}
 layout.ROW_COUNT = 10
 layout.ROW_HEIGHT = 24
-layout.WIDTH = 480
+layout.WIDTH = 520
 layout.LIST_TOP = 64 -- the Items tab starts this far below the window's top edge
 -- On the Items tab: the filter row, then the column headings, then the list.
 layout.FILTER_HEIGHT = 26
@@ -38,9 +38,9 @@ layout.HEIGHT = layout.LIST_START + layout.LIST_HEIGHT + layout.TEXT_HEIGHT + la
 -- Items tab columns: their headings, and the way each first sorts when clicked (true is A to Z).
 local COLUMN_LABELS = { name = "Item", ilvl = "ilvl", gives = "Gives", vendor = "Vendor" }
 -- The Gives column: up to this many materials, each an icon and its chance, most likely first.
-layout.GIVES_SHOWN, layout.GIVES_SLOT, layout.GIVES_ICON = 3, 40, 14
+layout.GIVES_SHOWN, layout.GIVES_SLOT, layout.GIVES_ICON = 3, 52, 14 -- "12.5%" needs about 30 px
 -- Items tab cells, from the row's right edge: vendor price, then Gives, then item level.
-layout.VENDOR_RIGHT, layout.GIVES_RIGHT, layout.LEVEL_RIGHT, layout.NAME_RIGHT = -4, -68, -192, -230
+layout.VENDOR_RIGHT, layout.GIVES_RIGHT, layout.LEVEL_RIGHT, layout.NAME_RIGHT = -4, -68, -228, -266
 -- The vendor column's width: room for two coins (VendorText leaves out the copper from 1 gold).
 layout.VENDOR_WIDTH = 60
 -- The bottom row: the two cast buttons, sized and placed like Blizzard's MagicButtonTemplate
