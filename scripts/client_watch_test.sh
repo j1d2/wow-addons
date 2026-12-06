@@ -150,6 +150,15 @@ if [[ "$created" == *"SecureTemplates.lua"* ]]; then rc=0; else rc=1; fi
 check "a change to a Blizzard file the addons rely on is listed too" "$rc"
 
 setup
+cat >"$FIX/compare-bbb222.txt" <<'EOF'
+FILE Interface/AddOns/Blizzard_MailFrame/MailFrame.lua
++-- a comment
+EOF
+run_watch
+if [[ $status -eq 0 && "$created" == *"Blizzard_MailFrame/MailFrame.lua"* ]]; then rc=0; else rc=1; fi
+check "a change to Blizzard's mail window (HouseLedger reads the mailbox) opens an issue" "$rc"
+
+setup
 sed -i 's/1\.60\.1\.70888/1.61.0.71000/g' "$FIX/versions.txt"
 out="$(PATH="$BIN:$PATH" WATCH_FIX="$FIX" scripts/client_watch.sh --root "$ROOT" --dry-run 2>&1)"
 status=$?
