@@ -164,12 +164,12 @@ function History.ReadInbox()
     end
 end
 
---- The profit of each sale, worked out again only when the history changed.
+--- The profit of each sale, worked out again only when the history changed (a new entry, or a
+-- new list on load).
 -- @return table entry -> copper
 local function Profits()
     local entries = HouseLedgerDB.ledger.entries
-    local last = entries[#entries]
-    local stamp = #entries .. ":" .. tostring(last and last.time)
+    local stamp = tostring(entries) .. ":" .. Price.ledgerChanges
     if stamp ~= profitsStamp then
         profits, flips = Price.LedgerProfits(entries, HouseLedgerDB.ledger.droppedStock)
         profitsStamp = stamp

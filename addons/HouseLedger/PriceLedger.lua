@@ -2431,6 +2431,11 @@ end
 
 -- Entries kept, oldest dropped first. Each costs a few saved constants (its time, amounts).
 PriceLedger.LEDGER_KEPT = 2000
+--- How many times the history's entries changed since load (AddEntry): a cache of anything worked
+-- out from them (History's profits) is stale when this moved. The count and the newest entry
+-- aren't enough: at LEDGER_KEPT each new entry pushes the oldest out, and a mail's estimated time
+-- can put it mid-list.
+PriceLedger.ledgerChanges = 0
 -- Entry kinds and their words in the window.
 PriceLedger.LEDGER_KINDS = { bought = "Bought", sold = "Sold", expired = "Expired", cancelled = "Cancelled" }
 -- How long auction house mail lasts (seconds), as on Blizzard's other realms; not confirmed on Forever.
@@ -2608,6 +2613,7 @@ local function AddEntry(ledger, entry)
         at = at - 1
     end
     table.insert(entries, at, entry)
+    PriceLedger.ledgerChanges = PriceLedger.ledgerChanges + 1
     while #entries > PriceLedger.LEDGER_KEPT do
         local oldest = entries[1]
         if oldest.kind == "bought" or oldest.kind == "sold" then
@@ -2669,10 +2675,41 @@ local function SameMail(seen, mail, who)
         and seen.bid == mail.bid and math.abs(seen.expires - mail.expires) <= PriceLedger.MAIL_SAME_EXPIRY
 end
 
+--- The bought mails in one look that belong to buys HouseLedger recorded. A buy's mail comes the
+-- moment it's bought, so only a mail that came within MAIL_SAME_EXPIRY of the buy can be its own:
+-- an older buy whose mail was never seen can't take a later one. First the mails that are a whole
+-- buy (same count and money), so a buy of the same item in Blizzard's window, listed before ours,
+-- isn't taken for it; then the parts of a buy split over several mails, never more than is open.
+-- @param entries the history's entries; `open` changed in place
+-- @param mails the new mails of this look
+-- @param who the character
+-- @return set of the mails that were matched
+local function MatchBuys(entries, mails, who)
+    local matched = {}
+    local function Match(whole)
+        for _, mail in ipairs(mails) do
+            local came = mail.expires - PriceLedger.MAIL_LIFE
+            for _, entry in ipairs(mail.kind == "bought" and not matched[mail] and entries or {}) do
+                local open = entry.open or 0
+                if entry.source == "hl" and entry.who == who and open > 0 and SameItem(entry, mail)
+                    and math.abs(came - entry.time) <= PriceLedger.MAIL_SAME_EXPIRY
+                    and (whole and open == entry.count and mail.count == entry.count and mail.bid == entry.bid
+                        or not whole and mail.count <= open) then
+                    entry.open, matched[mail] = open - mail.count, true
+                    break
+                end
+            end
+        end
+    end
+    Match(true)
+    Match(false)
+    return matched
+end
+
 --- Records the auction house mail in one look at a character's mailbox. Each mail counts once,
 -- however often the mailbox is looked at: identical mails in one look count apart. A bought mail
--- for a buy HouseLedger already recorded is matched to it (by item and how many are still
--- unmatched) instead of added. Remembered mails are forgotten a day past their expiry.
+-- for a buy HouseLedger already recorded is matched to it (MatchBuys) instead of added.
+-- Remembered mails are forgotten a day past their expiry.
 -- @param ledger the history; changed in place
 -- @param mails list of { kind, name, itemID?, count, bid, deposit?, cut?, expires }
 -- @param now the time
@@ -2697,6 +2734,7 @@ function PriceLedger.RecordMail(ledger, mails, now, who, realm)
     -- Then the rest. A mail read or emptied may come back with fewer days left, so an earlier
     -- expiry than one remembered, with everything else the same, is that mail. A new mail always
     -- expires later than the ones before it, so it is never taken for an old one.
+    local new = {}
     for _, mail in ipairs(fresh) do
         local known = false
         for index, old in ipairs(ledger.seen) do
@@ -2710,23 +2748,17 @@ function PriceLedger.RecordMail(ledger, mails, now, who, realm)
             ledger.seen[#ledger.seen + 1] = { who = who, kind = mail.kind, name = mail.name, count = mail.count,
                 bid = mail.bid, expires = mail.expires }
             used[#ledger.seen] = true
-            local matched = false
-            if mail.kind == "bought" then
-                for _, entry in ipairs(ledger.entries) do
-                    if entry.source == "hl" and entry.who == who and (entry.open or 0) > 0 and SameItem(entry, mail) then
-                        entry.open = math.max(0, entry.open - mail.count)
-                        matched = true
-                        break
-                    end
-                end
-            end
-            if not matched then
-                -- About when the mail came: its expiry less a mail's life, never later than now.
-                AddEntry(ledger, { time = math.min(now, mail.expires - PriceLedger.MAIL_LIFE), who = who,
-                    realm = realm, kind = mail.kind, itemID = mail.itemID, name = mail.name, count = mail.count,
-                    bid = mail.bid, deposit = mail.deposit, cut = mail.cut, source = "mail", estimated = true })
-                added = added + 1
-            end
+            new[#new + 1] = mail
+        end
+    end
+    local matched = MatchBuys(ledger.entries, new, who)
+    for _, mail in ipairs(new) do
+        if not matched[mail] then
+            -- About when the mail came: its expiry less a mail's life, never later than now.
+            AddEntry(ledger, { time = math.min(now, mail.expires - PriceLedger.MAIL_LIFE), who = who,
+                realm = realm, kind = mail.kind, itemID = mail.itemID, name = mail.name, count = mail.count,
+                bid = mail.bid, deposit = mail.deposit, cut = mail.cut, source = "mail", estimated = true })
+            added = added + 1
         end
     end
     local kept = {}

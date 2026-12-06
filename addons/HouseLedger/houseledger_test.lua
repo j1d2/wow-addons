@@ -4363,6 +4363,26 @@ do
     row:GetScript("OnEnter")(row)
     Check("history: and a HouseLedger buy says so", table.concat(lines, "\n"):find("Bought in HouseLedger", 1, true))
     Check("history: sends nothing", #world.buys == 2 and world.replicateCalls <= 1)
+
+    -- A full history: each new entry pushes the oldest out, and a mail's time (from its days left)
+    -- can put it mid-list, so the count and the newest entry stay as they were. Its profit shows.
+    local kept = HouseLedgerPrice.LEDGER_KEPT
+    HouseLedgerPrice.LEDGER_KEPT = #entries
+    world.mail[#world.mail + 1] = { header = Header("Auction successful: Item 2589", 29.75),
+        invoice = { "seller", "Item 2589", "Some Buyer", 200, 200, 0, 10, 0, 0, 0, 5 } }
+    local count, newest = #entries, entries[#entries]
+    Fire("MAIL_INBOX_UPDATE")
+    tab:GetScript("OnClick")(tab)
+    local added
+    for _, line in ipairs(Rows()) do
+        if line:find("^Item 2589|5|") then
+            added = line
+        end
+    end
+    Check("history: a sale added to a full history shows its profit", #entries == count
+        and entries[#entries] == newest and added == "Item 2589|5|<money 190>|<money 190>|Tester Vale")
+    HouseLedgerPrice.LEDGER_KEPT = kept
+    table.remove(world.mail)
 end
 
 do
