@@ -19,8 +19,9 @@ local C, ui, Price, U, Sell, Post = ns.C, ns.ui, ns.Price, ns.U, ns.Sell, ns.Pos
 local DURATION_NAMES = { "AUCTION_DURATION_ONE", "AUCTION_DURATION_TWO", "AUCTION_DURATION_THREE" }
 local DURATION_FALLBACK = { "Short", "Medium", "Long" }
 local DEFAULT_DURATION = 2
--- After a post is sent with no answer this long (seconds), it is taken as posted: whether the
--- house answers a post with AUCTION_HOUSE_AUCTION_CREATED on Forever isn't known yet.
+-- The house answers a post with AUCTION_HOUSE_AUCTION_CREATED (seen in game for gear and stacks)
+-- or an error. With no answer this long (seconds), the status line says so; the post stays locked
+-- until its answer comes or the player drops the item again, so a late post can't go up twice.
 local POST_ANSWER_WAIT = 5
 -- A click this soon (seconds) after Post turned into Confirm or Post anyway is the Post double
 -- click: ignored, so the warning or the price is shown before anything is posted.
@@ -314,7 +315,7 @@ local function Send()
         needsConfirmation = C_AuctionHouse.PostItem(item.location, duration, 1, nil, price) -- reviewed: the player's own Post click posts one copy at this buyout
     end
     if needsConfirmation then
-        post.step = "needsConfirm"
+        post.step, post.readyAt = "needsConfirm", U.Clock()
         Sell.SetStatus("The game asks to confirm this post. Click Confirm to post it.")
     else
         Sell.SetStatus("Posting...")
@@ -340,6 +341,10 @@ function Post.OnPostClick()
     if step == "posting" then
         return
     end
+    -- The second click of the double click that armed a step is ignored, whichever step it is.
+    if post and post.readyAt and U.Clock() - post.readyAt < CONFIRM_GUARD then
+        return
+    end
     local blocked = Blocked()
     if blocked then
         Sell.SetStatus(blocked)
@@ -363,9 +368,6 @@ function Post.OnPostClick()
             RefreshButton()
             return
         end
-    end
-    if post and post.readyAt and U.Clock() - post.readyAt < CONFIRM_GUARD then
-        return
     end
     -- The warning click counts as the confirm: never a third click.
     Send()
@@ -405,34 +407,22 @@ function Post.OnAuctionCreated()
 end
 
 --- The house refused the post (AUCTION_HOUSE_POST_ERROR, or AUCTION_HOUSE_SHOW_ERROR while one is
--- in flight, as a refused buy is answered).
-function Post.OnPostError()
-    if post and post.step == "posting" then
+-- in flight, as a refused buy is answered). A late post isn't ended by a show error: by then it
+-- may be another one's, like a refused buy.
+-- @param showError true for AUCTION_HOUSE_SHOW_ERROR
+function Post.OnPostError(showError)
+    if post and post.step == "posting" and not (showError and post.late) then
         EndPost("The house refused the post. Nothing was posted.", false)
     end
 end
 
---- True when the items sent have left the bags, which a post that went up does.
--- @return true when they have
-local function LeftTheBags()
-    if not post.commodity then
-        return not C_Item.DoesItemExist(post.location) or C_Item.GetItemID(post.location) ~= post.itemID
-            or (post.guid ~= nil and SlotGUID(post.location) ~= post.guid)
-    end
-    return post.before - Available() >= post.quantity
-end
-
---- Each second: with no answer after POST_ANSWER_WAIT (whether the house answers a post on
--- Forever isn't known yet), the bags decide: items gone means posted; still there means it
--- isn't known, and the price isn't remembered.
+--- Each second: with no answer after POST_ANSWER_WAIT, the status line says so once. The post
+-- stays locked: only its answer, or the player dropping the item again, ends it.
 function Post.Tick()
-    if post and post.step == "posting" and U.Clock() - post.sentAt >= POST_ANSWER_WAIT then
-        if LeftTheBags() then
-            EndPost(PostedText() .. " Check Blizzard's Auctions tab.", true)
-        else
-            EndPost("No answer from the house, and the items are still in your bags: it may not have posted. "
-                .. "Check Blizzard's Auctions tab.", false)
-        end
+    if post and post.step == "posting" and not post.late and U.Clock() - post.sentAt >= POST_ANSWER_WAIT then
+        post.late = true
+        Sell.SetStatus("No answer from the house yet. Check Blizzard's Auctions tab; drop the item again "
+            .. "to post more.")
     end
 end
 

@@ -175,7 +175,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1, arg2)
         Purchase[PURCHASE_EVENTS[event]](arg1, arg2)
         if event == "AUCTION_HOUSE_SHOW_ERROR" then
             -- A refused buy is answered this way; a refused post may be too.
-            Post.OnPostError()
+            Post.OnPostError(true)
         end
         return
     end
