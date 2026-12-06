@@ -494,6 +494,11 @@ do
 
     lines = P.TooltipLines(InfoFor({ 100, 104, 96, 100 }, 70), Coins, true)
     Check("details: std dev line", lines[#lines - 1].left == "Std dev, earlier scans" and lines[#lines - 1].right == "3c")
+    -- In game a 10g std dev read "10g 26s 13c" while the day lines above it dropped their copper.
+    lines = P.TooltipLines(InfoFor({ 1000000, 1040013, 960000, 1000000 }, 700000), P.CoinText, true)
+    Check("details: from 1 gold the std dev line drops its copper, like the day lines",
+        lines[#lines - 1].left == "Std dev, earlier scans" and lines[#lines - 1].right:find("g", 1, true) ~= nil
+        and lines[#lines - 1].right:find("c", 1, true) == nil)
     Check("details: deal line says how far under",
         lines[#lines].left == P.DEAL_ICON .. " Good deal" and lines[#lines].right == "30% under the 7-day average")
 end

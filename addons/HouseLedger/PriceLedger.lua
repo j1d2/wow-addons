@@ -2364,7 +2364,7 @@ function PriceLedger.TooltipLines(info, coinText, showDetails)
         end
     end
     if stats.spread and Round(stats.spread) >= 1 then
-        lines[#lines + 1] = { left = "Std dev, earlier scans", right = coinText(Round(stats.spread)) }
+        lines[#lines + 1] = { left = "Std dev, earlier scans", right = LineCoins(coinText)(Round(stats.spread)) }
     end
     if stats.typical == nil then
         local needed = PriceLedger.TREND_MIN_SCANS - stats.earlierScans
