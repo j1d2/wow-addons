@@ -1288,6 +1288,11 @@ do
     Check("clicking the When heading sorts newest first again", historyRows[1].entry.name == "Green Vest")
     Check("each row shows its loot as a count and an icon", historyRows[1].mats[1].count.text == "1"
         and historyRows[1].mats[1].shown and not historyRows[1].mats[2].shown)
+    -- At 520 wide the extra room goes to the item's name (in game the names were cut short with a gap
+    -- right of When); When still ends clear of the scroll bar, as it did at 480.
+    local row = historyRows[1]
+    Check("History: the item's name gets the wider window's room, When ends 17 short of the row",
+        row.itemText.width == 175 and row.whenText.point[4] + row.whenText.width == row.width - 17)
     world.tooltipLines = {}
     historyRows[1]:GetScript("OnEnter")(historyRows[1])
     Check("hovering a history row shows the item and who unmade it",
