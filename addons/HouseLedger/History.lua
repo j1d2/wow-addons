@@ -116,16 +116,18 @@ local function ReadMail(index, now)
     return nil
 end
 
---- Whether a mail is a sale's mail whose sale details haven't come yet: its subject is the
--- game's own for a sale, but it didn't read as one.
+--- Whether a mail is a sale's or a won auction's mail whose details haven't come yet: its subject
+-- is the game's own for one, but it didn't read as one.
 -- @param index the mail's place in the inbox
 -- @return true or false
-local function SaleNotRead(index)
-    if type(AUCTION_SOLD_MAIL_SUBJECT) ~= "string" then
-        return false
-    end
+local function NotReadYet(index)
     local subject = select(4, GetInboxHeaderInfo(index))
-    return Price.SubjectItem(AUCTION_SOLD_MAIL_SUBJECT, subject) ~= nil
+    for _, format in ipairs({ AUCTION_SOLD_MAIL_SUBJECT, AUCTION_WON_MAIL_SUBJECT }) do
+        if type(format) == "string" and Price.SubjectItem(format, subject) ~= nil then
+            return true
+        end
+    end
+    return false
 end
 
 --- The mailbox opened (MAIL_SHOW) or closed (MAIL_CLOSED).
@@ -149,12 +151,13 @@ function History.ReadInbox()
         local mail = ReadMail(index, now)
         if mail then
             mails[#mails + 1] = mail
-        elseif whole and SaleNotRead(index) then
+        elseif whole and NotReadYet(index) then
             whole = false
         end
     end
     local who, realm = U.CharacterName(), U.RealmName()
-    if #mails > 0 and Price.RecordMail(HouseLedgerDB.ledger, mails, now, who, realm) > 0 then
+    -- A look that may be missing mail doesn't match part of a HouseLedger buy (RecordMail).
+    if #mails > 0 and Price.RecordMail(HouseLedgerDB.ledger, mails, now, who, realm, whole) > 0 then
         History.Render()
     end
     -- Sale mails taken since the last look: their Sold rows leave the Auctions tab. Only from a

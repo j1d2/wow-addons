@@ -5316,6 +5316,46 @@ do
         pcRows[1].nameText.text:find("auctionhouse-icon-favorite", 1, true) ~= nil)
 end
 
+-- A HouseLedger buy, and a smaller buy of the same item from Blizzard's window, in a mailbox the
+-- game hasn't fully loaded: the small mail mustn't take part of HouseLedger's buy, or the buy's
+-- own mail would later count again.
+do
+    Setup()
+    Load()
+    _G.AUCTION_WON_MAIL_SUBJECT = "Auction won: %s"
+    local function Header(subject, daysLeft, quantity)
+        return { nil, nil, "Auction House", subject, 0, 0, daysLeft, 1, false, false, false, false, false, quantity,
+            "|Hitem:2589|h[Item 2589]|h" }
+    end
+    local mine = HouseLedgerPrice.RecordBuy(HouseLedgerDB.ledger, { time = world.now, who = "Tester Vale",
+        realm = "Vale", itemID = 2589, name = "Item 2589", count = 20, bid = 2000 })
+    local small = { header = Header("Auction won: Item 2589", 30, 5),
+        invoice = { "buyer", "Item 2589", "A Seller", 600, 600, 0, 0, 0, 0, 0, 5 } }
+    local own = { header = Header("Auction won: Item 2589", 30, 20),
+        invoice = { "buyer", "Item 2589", "A Seller", 2000, 2000, 0, 0, 0, 0, 0, 20 } }
+    local function Bought()
+        local count = 0
+        for _, entry in ipairs(HouseLedgerDB.ledger.entries) do
+            count = count + (entry.kind == "bought" and entry.count or 0)
+        end
+        return count
+    end
+    Fire("MAIL_SHOW")
+    world.mail, world.mailTotal = { small }, 2
+    Fire("MAIL_INBOX_UPDATE")
+    Check("history: with mail not loaded yet, a smaller buy doesn't take part of HouseLedger's",
+        mine.open == 20 and Bought() == 20)
+    world.mail, world.mailTotal = { small, { header = Header("Auction won: Item 2589", 30, 20) } }, nil
+    Fire("MAIL_INBOX_UPDATE")
+    Check("history: nor with a won mail whose invoice isn't in yet", mine.open == 20 and Bought() == 20)
+    world.mail = { small, own }
+    Fire("MAIL_INBOX_UPDATE")
+    Check("history: the whole mailbox: the buy takes its own mail, the other is added once",
+        mine.open == 0 and Bought() == 25)
+    Fire("MAIL_INBOX_UPDATE")
+    Check("history: and looking again adds nothing", Bought() == 25)
+end
+
 if failed > 0 then
     io.write(string.format("%d failed\n", failed))
     os.exit(1)
