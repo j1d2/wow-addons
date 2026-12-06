@@ -920,13 +920,14 @@ local function BuildStats()
     statsPanel:Hide()
 end
 
--- History columns: x offset and width of each, inside the History panel.
+-- History columns: x offset and width of each, inside the History panel. When ends 17 short of
+-- the row (layout.WIDTH - 40), clear of the scroll bar; the item's name takes the rest.
 local HISTORY_COLUMNS = {
-    { key = "name", label = "Item", x = 0, width = 135 },
-    { key = "level", label = "ilvl", x = 139, width = 30 },
-    { key = "who", label = "Who", x = 173, width = 70 },
-    { key = nil, label = "Got", x = 247, width = layout.GOT_SHOWN * layout.GOT_CELL },
-    { key = "time", label = "When", x = 353, width = 70 },
+    { key = "name", label = "Item", x = 0, width = 175 },
+    { key = "level", label = "ilvl", x = 179, width = 30 },
+    { key = "who", label = "Who", x = 213, width = 70 },
+    { key = nil, label = "Got", x = 287, width = layout.GOT_SHOWN * layout.GOT_CELL },
+    { key = "time", label = "When", x = 393, width = 70 },
 }
 
 --- Build the History tab: clickable headings that sort, then ten rows, newest first by default.
