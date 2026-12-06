@@ -2067,6 +2067,10 @@ do
         end
     end
     Check("owned: the bidder's name is never kept", not leaked)
+    -- In game a sold gear auction's link came with an empty name: the game's item data names it.
+    local blank = P.OwnedEntries({ { itemKey = { itemID = 4245 }, itemLink = "|cff1eff00|Hitem:4245|h[]|h|r",
+        status = SOLD, quantity = 1, buyoutAmount = 2148 } }, 1000, function() return false, "Red Woolen Bag", 2 end, SOLD)
+    Check("owned: a link with an empty name takes the game's item name", blank[1].name == "Red Woolen Bag")
 
     local db = P.EmptyDB()
     P.SaveOwned(db, "Horde|R", "Mira Stone", entries, 1000)

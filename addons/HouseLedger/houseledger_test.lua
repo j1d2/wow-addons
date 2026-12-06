@@ -4834,6 +4834,30 @@ do
     Check("auctions: an answer after the house closed is not read", #HouseLedgerDB.auctions["Alliance|TestRealm"]["Tester Vale"].list == 3)
 end
 
+-- A sold gear auction's link can carry no name (in game, 2026-12-06: a sold Red Woolen Bag showed
+-- only its icon). The name comes from the game's item data; a list saved with the empty name too.
+do
+    Setup()
+    Load()
+    world.throttleReady = true
+    world.owned = {
+        { auctionID = 1, itemKey = { itemID = 2575 }, itemLink = "|cff1eff00|Hitem:2575|h[]|h|r", status = 1,
+            quantity = 1, buyoutAmount = 5000 },
+    }
+    OpenHouse()
+    Click("Auctions")
+    Fire("OWNED_AUCTIONS_UPDATED")
+    local panel = MainFrame().auctionsPanel
+    local saved = HouseLedgerDB.auctions["Alliance|TestRealm"]["Tester Vale"]
+    Check("auctions: a link with an empty name uses the game's item name", saved.list[1].name == "Item 2575"
+        and panel.rows[1].shown and panel.rows[1].cells.name.text == "Item 2575")
+    saved.list[1].name = ""
+    Click("Buy")
+    Click("Auctions")
+    Check("auctions: a list saved with an empty name still shows the item's name",
+        panel.rows[1].cells.name.text == "Item 2575")
+end
+
 -- A long list: minutes left, ended, not in the last scan, the 7-day average, and scrolling.
 do
     Setup()
