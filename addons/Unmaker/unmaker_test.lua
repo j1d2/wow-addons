@@ -1612,6 +1612,13 @@ do
     Check("Gives: the most likely material first, with its chance", vest.gives[1].text.text == "80%"
         and vest.gives[1].icon.shown and vest.gives[2].text.text == "20%" and vest.gives[3].text.text == ""
         and not vest.gives[3].icon.shown)
+    -- In game (2026-12-06) 22 px cut "100%" and "62%" to "1..." and "6...": "12.5%" needs about 30.
+    local roomy = true
+    for _, cell in ipairs(vest.gives) do
+        roomy = roomy and cell.text.width >= 30
+    end
+    Check("Gives: each chance has room for \"12.5%\", and the cells start right of the ilvl column", roomy
+        and vest.gives[1].icon.point[4] > vest.levelText.point[4])
     local axe = ShownRows()[1]
     Check("an epic below the tables' levels shows nothing", axe.gives[1].text.text == "")
     local panel = _G.UnmakerNextButton.parent
@@ -1688,7 +1695,7 @@ do
     -- The window is narrower than the old 600: the History tab's Got column is icons and counts.
     Start({ bags = StandardBags() })
     _G.SlashCmdList.UNMAKER("")
-    Check("the window is 480 wide", _G.UnmakerFrame.width == 480)
+    Check("the window is 520 wide", _G.UnmakerFrame.width == 520)
 end
 
 do
@@ -1863,7 +1870,7 @@ do
         window.width == 320 and toggle.isMinimized == false)
     world.inCombat = false
     Fire("PLAYER_REGEN_ENABLED")
-    Check("compact: the full view comes back when the fight ends", window.width == 480 and #ShownRows() > 0 and panel.filterRow.shown
+    Check("compact: the full view comes back when the fight ends", window.width == 520 and #ShownRows() > 0 and panel.filterRow.shown
         and _G.UnmakerFrameTab1.shown and _G.UnmakerSelectedButton.shown and not panel.nextLine.shown
         and not _G.UnmakerCharDB.compact and StatusLine().height == 36)
 end
@@ -1895,7 +1902,7 @@ do
         and charDB.position == nil)
     toggle:Maximize()
     Check("spots: the full window opens in the middle until it is moved", window.point[1] == "CENTER"
-        and window.point[4] == 0 and window.point[5] == 0 and window.width == 480)
+        and window.point[4] == 0 and window.point[5] == 0 and window.width == 520)
     Drop("TOP", _G.UIParent, "TOP", 50, -100)
     Check("spots: a full-window drop saves the full spot", charDB.position.point == "TOP"
         and charDB.position.x == 50 and charDB.compactPosition.y == 360)
