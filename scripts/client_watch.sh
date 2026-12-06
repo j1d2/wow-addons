@@ -38,9 +38,9 @@ readonly LOOKBACK_DAYS=4
 readonly LABEL="client-update"
 # GitHub's compare API lists at most this many changed files, with no way to page past it.
 readonly COMPARE_FILE_LIMIT=300
-# Blizzard files the addons follow or hook: the auction window (HouseLedger), the secure button
-# code and the bag windows (Unmaker).
-readonly WATCHED_FILES='Blizzard_AuctionHouseUI/|Blizzard_FrameXML/SecureTemplates\.lua|Blizzard_UIPanels_Game/Mainline/ContainerFrame\.lua'
+# Blizzard files the addons follow or hook: the auction window and the mail window (HouseLedger
+# reads the mailbox while it's open), the secure button code and the bag windows (Unmaker).
+readonly WATCHED_FILES='Blizzard_AuctionHouseUI/|Blizzard_MailFrame/|Blizzard_FrameXML/SecureTemplates\.lua|Blizzard_UIPanels_Game/Mainline/ContainerFrame\.lua'
 
 mkdir -p "$ROOT/.check-tmp"
 work="$(mktemp -d "$ROOT/.check-tmp/watch.XXXXXX")"
