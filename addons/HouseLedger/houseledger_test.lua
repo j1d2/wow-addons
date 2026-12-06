@@ -564,7 +564,7 @@ local function Setup(opts)
         PlaceBid = function(auctionID, amount)
             world.buys[#world.buys + 1] = { kind = "bid", auctionID = auctionID, amount = amount }
         end,
-        GetQuoteDurationRemaining = function() return world.quoteLeft or 30 end,
+        GetQuoteDurationRemaining = function() if not world.quoteNil then return world.quoteLeft or 30 end end,
         SendSellSearchQuery = function(itemKey)
             world.itemQueries[#world.itemQueries + 1] = {
                 kind = "sell", itemID = itemKey.itemID,
@@ -3731,6 +3731,13 @@ do
     Press(panel.buyButton)
     Fire("COMMODITY_PRICE_UPDATED", 12, 620)
     Check("same price: Confirm", panel.buyButton.text == "Confirm" and StatusLine():find("Click Confirm", 1, true))
+    -- The game's quote timer is a number on retail; if Forever ever gave nil, the second's check
+    -- must not throw, and the quote stays until it runs out or the player acts.
+    world.quoteNil = true
+    local tickOk = pcall(Advance, 1)
+    world.quoteNil = nil
+    Check("a quote timer with no answer doesn't throw, and the quote stays", tickOk
+        and panel.buyButton.text == "Confirm")
     world.quoteLeft = 0
     local cancels = BuyCalls("cancel")
     Advance(1)
