@@ -786,6 +786,38 @@ do
         and #ledger.entries == before and hl.open == 0)
     Check("history: a buy from Blizzard's window comes from its mail", P.RecordMail(ledger,
         { Mail("bought", "Linen Cloth", 5, 120, now + 31 * DAY, { itemID = 2589 }) }, now + 120, "Mira Stone", "R") == 1)
+    -- A buy in Blizzard's window and a HouseLedger buy of the same item, read in one look with
+    -- Blizzard's mail first: each mail goes to its own buy (the counts and money add up).
+    local function Bought(book)
+        local count, copper = 0, 0
+        for _, entry in ipairs(book.entries) do
+            if entry.kind == "bought" then
+                count, copper = count + entry.count, copper + entry.bid
+            end
+        end
+        return count, copper
+    end
+    local both = P.CleanLedger({})
+    local mine = P.RecordBuy(both, { time = now, who = "Mira", name = "Rod", itemID = 7, count = 5, bid = 500 })
+    P.RecordMail(both, { Mail("bought", "Rod", 20, 4000, now + 30 * DAY + 30, { itemID = 7 }),
+        Mail("bought", "Rod", 5, 500, now + 30 * DAY, { itemID = 7 }) }, now + 60, "Mira", "R")
+    local count, copper = Bought(both)
+    Check("history: a bigger buy from Blizzard's window isn't taken for HouseLedger's", count == 25
+        and copper == 4500 and mine.open == 0)
+    local smaller = P.CleanLedger({})
+    mine = P.RecordBuy(smaller, { time = now, who = "Mira", name = "Rod", itemID = 7, count = 5, bid = 500 })
+    P.RecordMail(smaller, { Mail("bought", "Rod", 3, 330, now + 30 * DAY + 30, { itemID = 7 }),
+        Mail("bought", "Rod", 5, 500, now + 30 * DAY, { itemID = 7 }) }, now + 60, "Mira", "R")
+    count, copper = Bought(smaller)
+    Check("history: a smaller one isn't either: HouseLedger's buy takes its own mail", count == 8
+        and copper == 830 and mine.open == 0)
+    local unseen = P.CleanLedger({})
+    mine = P.RecordBuy(unseen, { time = now, who = "Mira", name = "Rod", itemID = 7, count = 5, bid = 500 })
+    P.RecordMail(unseen, { Mail("bought", "Rod", 3, 330, now + 30 * DAY + 7200, { itemID = 7 }) }, now + 7300,
+        "Mira", "R")
+    count = Bought(unseen)
+    Check("history: a HouseLedger buy whose mail was never seen doesn't take a later buy", count == 8
+        and mine.open == 5)
     Check("history: an expired mail is remembered a day past expiry, then forgotten",
         (function()
             P.RecordMail(ledger, {}, now + 32 * DAY + 3600, "Mira Stone", "R")
