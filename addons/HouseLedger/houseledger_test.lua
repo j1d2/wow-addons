@@ -1886,7 +1886,7 @@ do
     local rows = ResultRows()
     Check("Clear empties the search box", SearchBox():GetText() == "")
     Check("Clear empties the details block",
-        MainFrame().buyPanel.detailTitle.text == "Click a row for its saved prices over 1, 3, 7 and 14 days.")
+        MainFrame().buyPanel.detailTitle.text == "Click a row for its saved prices and its price chart.")
     Check("Clear empties the list", rows[1].shown == false and rows[#rows].shown == false)
     Check("Clear puts the first status line back",
         StatusLine() == "Type an item name. One click sends one search.")
@@ -2695,7 +2695,7 @@ do
     OpenHouse()
     local panel = MainFrame().buyPanel
     Check("before any scan the details block keeps its hint",
-        panel.detailTitle.text == "Click a row for its saved prices over 1, 3, 7 and 14 days."
+        panel.detailTitle.text == "Click a row for its saved prices and its price chart."
         and not panel.overviewChart.shown)
 end
 
@@ -2746,7 +2746,7 @@ do
         and panel.detailTitle.text:find("House overview", 1, true) == 1)
     Click("Market")
     Check("Market keeps its hint instead", not chart.shown
-        and panel.detailTitle.text == "Click a row for its saved prices over 1, 3, 7 and 14 days.")
+        and panel.detailTitle.text == "Click a row for its saved prices and its price chart.")
     Click("Buy")
     Check("back on Buy, the overview again", chart.shown)
 end
