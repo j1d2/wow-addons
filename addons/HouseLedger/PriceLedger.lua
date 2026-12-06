@@ -3148,10 +3148,12 @@ function PriceLedger.OwnedEntries(owned, now, describe, soldStatus)
             local buyout = info.buyoutAmount
             local sold = info.status == soldStatus
             local commodity, name, quality = describe(info)
+            -- A sold gear auction's link can carry an empty name: then the game's item data names it.
+            local linkName = type(info.itemLink) == "string" and info.itemLink:match("%[(.-)%]")
             entries[#entries + 1] = {
                 itemID = itemID,
                 link = info.itemLink,
-                name = type(info.itemLink) == "string" and info.itemLink:match("%[(.-)%]") or name,
+                name = linkName ~= nil and linkName ~= "" and linkName or name,
                 quality = quality,
                 quantity = quantity,
                 buyout = type(buyout) == "number" and buyout > 0 and buyout or nil,

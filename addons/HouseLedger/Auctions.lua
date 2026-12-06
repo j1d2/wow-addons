@@ -73,8 +73,13 @@ end
 local function Look(entry)
     local house = (HouseLedgerDB.houses or {})[U.ViewHouseKey()]
     local saved = house and house.items and house.items[entry.itemID]
+    -- An empty saved name (a list saved before this fix can hold one) counts as none.
+    local savedName = entry.name ~= "" and entry.name or nil
+    if savedName == nil and saved and saved.name ~= "" then
+        savedName = saved.name
+    end
     local name, icon, quality = U.ItemLook(C_AuctionHouse.MakeItemKey(entry.itemID), {
-        savedName = entry.name or (saved and saved.name), savedQuality = entry.quality or (saved and saved.quality) })
+        savedName = savedName, savedQuality = entry.quality or (saved and saved.quality) })
     local r, g, b = 1, 1, 1
     if Price.IsQuality(quality) and C_Item and type(C_Item.GetItemQualityColor) == "function" then
         r, g, b = C_Item.GetItemQualityColor(quality)
@@ -267,7 +272,7 @@ local function ShowEntryTooltip(row)
     if entry.link then
         GameTooltip:SetHyperlink(entry.link)
     else
-        GameTooltip:AddLine(entry.name or ("item " .. entry.itemID), 1, 1, 1)
+        GameTooltip:AddLine((Look(entry)), 1, 1, 1)
     end
     if entry.unit then
         GameTooltip:AddLine(string.format("%s's, %d for %s (%s each). Read %s.", entry.who, entry.quantity,
