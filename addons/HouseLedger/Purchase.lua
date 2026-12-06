@@ -37,6 +37,9 @@ local BACK_WIDTH, QTY_WIDTH, MAX_WIDTH, BUY_WIDTH = 60, 52, 44, 96
 local ROW_BUTTON_WIDTH, ROW_BUTTON_HEIGHT = 64, 16
 -- A click on the row Buy button this soon (seconds) after picking that row is a double click: ignored.
 local ROW_BUY_GUARD = 0.5
+-- A Confirm click this soon (seconds) after Buy turned into Confirm is the Buy double click: ignored,
+-- so the price and any warning on the status line are shown before anything is bought.
+local CONFIRM_GUARD = 0.5
 
 -- The row picked on Buy or Market (a browse result or Market row), which Listings searches for.
 local picked
@@ -538,6 +541,8 @@ function Purchase.OnBuyClick()
             estimate = cost.total, name = listing.name, sentAt = U.Clock() }
         C_AuctionHouse.StartCommoditiesPurchase(listing.itemID, cost.count) -- reviewed: the player's Buy click asks the house's price
         SetStatus("Asking the house for its price...")
+    elseif step and U.Clock() - (buy.readyAt or 0) < CONFIRM_GUARD then
+        return
     elseif listing.commodity and step == "quoted" then
         ConfirmQuote()
     elseif not listing.commodity and step == nil then
@@ -546,7 +551,7 @@ function Purchase.OnBuyClick()
             return
         end
         buy = { step = "armed", auctionID = row.auctionID, buyout = row.buyout, name = ListingLabel(row),
-            itemID = listing.itemID, plainName = listing.name }
+            itemID = listing.itemID, plainName = listing.name, readyAt = U.Clock() }
         if HouseLedgerDB.settings.confirmItemBuys then
             local warning = Price.BuyWarningText(ListingStats(), row.unit)
             SetStatus(string.format("Buy %s for %s?%s Click Confirm.", buy.name, U.CopperToText(row.buyout),
@@ -587,7 +592,7 @@ function Purchase.OnPriceUpdated(unit, total)
         return
     end
     local firstAnswer = buy.step == "quoting"
-    buy.step, buy.total, buy.unit = "quoted", total, unit
+    buy.step, buy.total, buy.unit, buy.readyAt = "quoted", total, unit, U.Clock()
     -- The price events carry no item ID, so a quote buys by itself only when it is the first answer
     -- to our own Buy click and its unit price fits our amount; anything else waits for Confirm.
     local fits = type(unit) == "number" and math.abs(unit * quantity - total) <= quantity
