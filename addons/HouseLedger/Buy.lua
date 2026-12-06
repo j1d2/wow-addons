@@ -40,7 +40,8 @@ local SHOW_CHOICES = {
 -- The search's page can't show everything: said by the filters and in the status line.
 local LOWER_QUALITY_NOTE = "Click Search again to include lower qualities."
 local FIRST_RESULTS_NOTE = "These are the first %d results. Add a name or filter to see others."
-local DETAIL_HINT = "Click a row for its saved prices over 1, 3, 7 and 14 days."
+-- No day list: the lines run 1, 3, 7 and 14 days, plus 30 when Settings keeps 30 or 60.
+local DETAIL_HINT = "Click a row for its saved prices and its price chart."
 
 -- The search results that pass the filters, in the same order.
 local shownResults = {}
