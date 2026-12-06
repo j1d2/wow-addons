@@ -3,7 +3,7 @@
 ## Notes: Every item you can disenchant, in one list that remembers what you keep. Clear the rest with one key.
 ## Author: j1d2
 ## IconTexture: Interface\AddOns\Unmaker\Media\Icon
-## Version: 0.4.1
+## Version: 0.5.0
 ## X-License: Apache-2.0
 ## X-Curse-Project-ID: 1806618
 ## SavedVariables: UnmakerDB
