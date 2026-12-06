@@ -823,6 +823,24 @@ do
     count = Bought(unseen)
     Check("history: a HouseLedger buy whose mail was never seen doesn't take a later buy", count == 8
         and mine.open == 5)
+    -- An incomplete look (not every mail loaded, or a won mail's invoice not in yet) shows only a
+    -- smaller buy from Blizzard's window. It must not take part of HouseLedger's buy, and a mail
+    -- that may be that buy's own waits for a complete look instead of being added.
+    local partial = P.CleanLedger({})
+    mine = P.RecordBuy(partial, { time = now, who = "Mira", name = "Rod", itemID = 7, count = 20, bid = 2000 })
+    local small = Mail("bought", "Rod", 5, 600, now + 30 * DAY + 30, { itemID = 7 })
+    local own = Mail("bought", "Rod", 20, 2000, now + 30 * DAY, { itemID = 7 })
+    Check("history: an incomplete look doesn't take part of a HouseLedger buy, nor add a mail that may be its own",
+        P.RecordMail(partial, { small }, now + 60, "Mira", "R", false) == 0 and mine.open == 20
+        and Bought(partial) == 20 and #partial.seen == 0)
+    Check("history: an incomplete look still adds what can't be a HouseLedger buy", P.RecordMail(partial,
+        { Mail("sold", "Cloth", 4, 80, now + 30 * DAY + 40) }, now + 70, "Mira", "R", false) == 1)
+    P.RecordMail(partial, { small, own }, now + 90, "Mira", "R", true)
+    count, copper = Bought(partial)
+    Check("history: the complete look matches the whole buy and adds the other once", count == 25
+        and copper == 2600 and mine.open == 0)
+    P.RecordMail(partial, { small, own }, now + 120, "Mira", "R", true)
+    Check("history: and a later look adds nothing", Bought(partial) == 25)
     Check("history: an expired mail is remembered a day past expiry, then forgotten",
         (function()
             P.RecordMail(ledger, {}, now + 32 * DAY + 3600, "Mira Stone", "R")
