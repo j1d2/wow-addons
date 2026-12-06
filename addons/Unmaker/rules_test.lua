@@ -77,9 +77,14 @@ do
         Check("a damaged saved position is dropped: " .. why, R.EnsureCharDB({ position = broken }).position == nil)
     end
     local spot = { point = "TOPLEFT", relativePoint = "TOPLEFT", x = 120.5, y = -80 }
+    -- Left compact with the full window moved but the compact view not: the full spot stays the
+    -- full spot on every load (a one-time move once took it, on every login).
     charDB = R.EnsureCharDB({ compact = true, position = spot })
-    Check("left compact before the two spots: the one spot becomes the compact spot", charDB.position == nil
-        and charDB.compactPosition ~= nil and charDB.compactPosition.x == 120.5)
+    Check("left compact, compact never moved: the full spot stays", charDB.position ~= nil
+        and charDB.position.x == 120.5 and charDB.compactPosition == nil)
+    charDB = R.EnsureCharDB(charDB)
+    Check("left compact: the full spot is still there on the next load", charDB.position ~= nil
+        and charDB.position.x == 120.5 and charDB.compactPosition == nil)
     charDB = R.EnsureCharDB({ position = spot })
     Check("left full: it stays the full spot", charDB.position ~= nil and charDB.compactPosition == nil)
     charDB = R.EnsureCharDB({ compact = true, position = spot,
