@@ -2133,9 +2133,15 @@ do
     rows = P.OwnedView(db, "Horde|R", nil, 2000)
     local totals = P.OwnedTotals(rows, 0.05)
     Check("totals: active count, value, after the cut, and sold gold waiting", totals.active == 3
-        and totals.value == 500 + 5000 + 900 and totals.afterCut == math.floor((500 + 5000 + 900) * 0.95 + 0.5)
-        and totals.sold == 1 and totals.soldGold == math.floor(150 * 0.95 + 0.5))
+        and totals.value == 500 + 5000 + 900 and totals.afterCut == (500 - 25) + (5000 - 250) + (900 - 45)
+        and totals.sold == 1 and totals.soldGold == 150 - 7)
     Check("totals: no cut known (goblin house): value as is", P.OwnedTotals(rows, nil).afterCut == nil)
+    -- Seen in game: a 39s 99c sale mailed 38s (the house took 1s 99c, rounded down), and each
+    -- auction is cut on its own, so two 39s 99c sales bring 76s, not 75s 98c.
+    local sales = P.OwnedTotals({ { total = 3999, sold = true }, { total = 3999, sold = true },
+        { total = 3999 }, { total = 3999 } }, 0.05)
+    Check("totals: the cut is taken per auction and rounded down, as the house does",
+        sales.soldGold == 7600 and sales.afterCut == 7600)
 
     Check("clean: damaged saved auctions are dropped", next(P.CleanAuctions({ ["Horde|R"] = { x = { time = "?" },
         y = { time = 5, list = { { itemID = "bad" }, { itemID = 1, quantity = 1, buyout = 2 } } } } })["Horde|R"]) == "y"
