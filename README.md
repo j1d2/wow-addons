@@ -28,17 +28,17 @@ Open the addon's CurseForge page, [HouseLedger](https://www.curseforge.com/wow/a
 
 ### By hand
 
-1. Download the addon's latest zip, such as `HouseLedger-0.4.1.zip`, from [Releases](https://github.com/j1d2/wow-addons/releases).
+1. Download the addon's latest zip, such as `HouseLedger-0.5.0.zip`, from [Releases](https://github.com/j1d2/wow-addons/releases).
 2. Unzip it to get the addon's folder, such as `HouseLedger`.
    - **Windows 11:** right-click the zip, choose **Extract All**, and open the new folder. The `HouseLedger` folder is inside it.
    - **macOS:** double-click the zip.
-   - **Linux:** `unzip HouseLedger-0.4.1.zip`
+   - **Linux:** `unzip HouseLedger-0.5.0.zip`
 3. Open the game's AddOns folder. In the Battle.net app, select World of Warcraft, click the gear next to **Play**, and choose **Show in Explorer** (Windows) or **Show in Finder** (macOS). Then open `_forever_`, `Interface`, `AddOns`. If `Interface` or `AddOns` isn't there yet, create it. The usual places:
    - **Windows 11:** `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`
    - **macOS:** `/Applications/World of Warcraft/_forever_/Interface/AddOns`
    - **Linux (Wine, Lutris and the like):** the same `World of Warcraft/_forever_/Interface/AddOns` path inside your Wine prefix's `Program Files (x86)`
    - New to WoW on Linux? [wow-battlenet-linux](https://github.com/j1d2/wow-battlenet-linux) is a guide to installing Battle.net and WoW Forever with Lutris.
-4. Quit the game, then move the addon's folder into `AddOns`. The `.toc` file must sit one level down: `AddOns/HouseLedger/HouseLedger.toc`, not `AddOns/HouseLedger-0.4.1/HouseLedger/HouseLedger.toc`.
+4. Quit the game, then move the addon's folder into `AddOns`. The `.toc` file must sit one level down: `AddOns/HouseLedger/HouseLedger.toc`, not `AddOns/HouseLedger-0.5.0/HouseLedger/HouseLedger.toc`.
 5. Start the game. On the character screen, click **AddOns** and make sure the addon is ticked.
 
 **Updating by hand:** quit the game, delete the old addon folder, and move the new one in. Saved prices are kept, because the game stores them in its own `WTF` folder, not in the addon's folder.
@@ -168,7 +168,7 @@ Its Buy and Sell tabs switch Blizzard's tabs too, and the reverse.
 ### Good to know
 
 - Prices are the **cheapest asking price**, not what items sold for.
-- "1 day" means today's scans. History keeps 14 calendar days.
+- "1 day" means today's scans. Prices are kept for 14 calendar days, or 30 or 60 from Settings.
 - Trends start from the 3rd scan, deals from the 5th. A price within 10% of its 7-day average shows as a grey "steady".
 - A deal is at least 25% under the average and well below the usual range (2 standard deviations).
 - Prices are kept per auction house (Alliance, Horde and goblin) and saved per account in `HouseLedgerDB`. At a goblin auction house the window shows the goblin prices; tooltips always show your own faction's.
