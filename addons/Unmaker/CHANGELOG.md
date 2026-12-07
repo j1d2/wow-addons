@@ -4,6 +4,8 @@ All notable changes to Unmaker. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
 ### Added
 
 - An icon in the game's AddOn List (the same one as on CurseForge), instead of a red question mark. Restart the game once after updating (a new file).

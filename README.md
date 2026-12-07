@@ -66,8 +66,7 @@ Open the addon's CurseForge page, [HouseLedger](https://www.curseforge.com/wow/a
 - **Never** buys, posts or scans by itself: every step is your click.
 
 <p align="center">
-  <img src="docs/screenshots/houseledger-tooltip.png" alt="An item tooltip with HouseLedger's line: the last scanned price and its trend" width="285">
-  <img src="docs/screenshots/houseledger-tooltip-shift.png" alt="The same kind of tooltip with Shift held: average and range over 1, 3 and 7 days, and the spread of earlier scans" width="330">
+  <img src="docs/screenshots/houseledger-tooltip.png" alt="An item tooltip with HouseLedger's line (the last price and its trend), then the 1, 3, 7, 14 and 30-day average and range lines and the spread of earlier scans, labelled: last price and trend; day lines with Shift, or always from Settings" width="480">
 </p>
 
 **Tooltips:**
@@ -76,11 +75,10 @@ Open the addon's CurseForge page, [HouseLedger](https://www.curseforge.com/wow/a
 3. **Vendor pays more:** an orange note when a vendor pays more than the auction house would after its cut. Shift shows both amounts.
 
 <p align="center">
-  <img src="docs/screenshots/houseledger-buy.png" alt="HouseLedger Buy tab: name search, quality and item level filters, sortable columns with an ilvl column, and a clicked row's saved prices with its price chart" width="420">
-  <img src="docs/screenshots/houseledger-market.png" alt="HouseLedger Market tab: the Biggest drops view from the last scan, with name, quality and item level filters and a clicked row's price chart" width="420">
+  <img src="docs/screenshots/houseledger-buy.png" alt="HouseLedger Buy tab, labelled: Scan every 15 minutes; search with recent searches; filter by quality and item level (gear you can use, your recipes); sort by any column; pick a row, then Buy; the price chart; click a row for its prices" width="720">
 </p>
 
-**Buy tab** (left):
+**Buy tab:**
 1. **Search:** type a name and click **Search**. **Clear** empties the list and the filters. Click into the box for your recent searches: type to narrow them, then click one to search it, or use the arrow keys to put one in the box and press Enter (or click Search). Right-click one to forget it.
 2. **Filters:** pick a **quality** and an **ilvl** range. With a quality picked you can search with no name. **Show** picks what a search looks for: **Everything**; **Gear for me** (weapons this character can use and its best armor type, like plate for a paladin from level 40, plus rings, necks, trinkets, cloaks, and its shields and relics); **Usable gear** (every armor type too); or **My recipes** (recipes for this character's professions). Picking a quality or a Show choice searches right away; with one picked you can search with no name too.
 3. **Columns:** click a heading to sort by it, and again to reverse. **Price** is the cheapest up right now, **Avg 7d** your saved 7-day average, and **Trend** a green arrow for cheaper than usual, red for pricier, grey "steady" about the same, ⭐ for a deal.
@@ -90,18 +88,21 @@ Open the addon's CurseForge page, [HouseLedger](https://www.curseforge.com/wow/a
 
 **House overview:** until you click a row, the space under the Buy list shows your whole auction house. It lists how many items your scans saw at the last scan and on average, the trend per day, a projection for the next day (after 5 days of scans), and the last scan's listings, units and value. The value counts each item's units at its cheapest price, so a few listings at joke prices don't inflate it. Its chart has one bar per day (the last scan's day in gold), a white trend line, a shaded band for the normal range around it, and a purple bar for the next-day projection. Items listed per day come from the scans you've already saved; listings, units and value start with your next scan. All of it reads saved data only.
 
-**Market tab** (right): your last scan, with no searching. It reads only saved prices and sends nothing until you click **Buy** on a picked row.
-1. **View:** Deals, Biggest drops or Biggest rises, and how long ago you scanned.
-2. **Filters:** name, quality and ilvl (the item's base level).
-3. **Columns:** sortable like Buy. **Scanned** is the price at your last scan.
-4. **Click a row** for its day lines and (5) its chart.
-
 <p align="center">
-  <img src="docs/screenshots/houseledger-sell.png" alt="HouseLedger Sell tab: a stack's lowest price now, how many are up, its saved history, trend and typical price, a plain-words verdict and a price chart" width="420">
-  <img src="docs/screenshots/houseledger-pricecheck.png" alt="HouseLedger Price Check window: a name search over saved prices, the matching items with price and trend, and one item's day lines and price chart" width="290">
+  <img src="docs/screenshots/houseledger-market.png" alt="HouseLedger Market tab, Deals view, labelled: deals, biggest drops and rises, favorites from your last scan; filter by name, quality and item level; deals starred in the Trend column; click a row for its prices and chart, then Buy" width="720">
 </p>
 
-**Sell tab** (left):
+**Market tab:** your last scan, with no searching. It reads only saved prices and sends nothing until you click **Buy** on a picked row.
+1. **View:** Deals, Biggest drops, Biggest rises or Favorites, and how long ago you scanned.
+2. **Filters:** name, quality and ilvl (the item's base level).
+3. **Columns:** sortable like Buy. **Scanned** is the price at your last scan.
+4. **Click a row** for its day lines and its chart.
+
+<p align="center">
+  <img src="docs/screenshots/houseledger-sell.png" alt="HouseLedger Sell tab with a stack dropped in, labelled: price now, what's up and your history; the price chart; plain-words advice; post from here with a price choice, the deposit and what you get; a warning before a risky price" width="720">
+</p>
+
+**Sell tab:**
 1. **Drop an item** here, or right-click it in your bags.
 2. **Right now:** the lowest price up, how many are at that price, and how many in all.
 3. **History:** your saved averages and ranges over 1, 3, 7 and 14 days.
@@ -109,24 +110,49 @@ Open the addon's CurseForge page, [HouseLedger](https://www.curseforge.com/wow/a
 5. **In plain words:** whether today's price is high, low or about normal.
 6. **Its chart.** **Reset** empties the tab.
 
-**Price Check** (right): type `/pc` (or `/pricecheck`) anywhere, no auction house needed.
+<p align="center">
+  <img src="docs/screenshots/houseledger-pricecheck.png" alt="HouseLedger Price Check window, labelled: look up any item by name with /pc, no auction house needed; the last price and trend from your scans; one item's prices and chart" width="560">
+</p>
+
+**Price Check:** type `/pc` (or `/pricecheck`) anywhere, no auction house needed.
 1. **Search** your saved prices by name. Click into the box for your recent searches, the same list as the Buy tab's.
 2. **Results:** the last price and trend.
-3. **Click a result** for its day lines and (4) its chart.
+3. **Click a result** for its day lines and its chart.
 
 Scroll with the mouse wheel; the line at the bottom says which matches show and how many there are. Click **Item**, **Price** or **Trend** to sort, and again to reverse. With Price Check open, shift-click an item in your bags or a chat link to look it up.
 
 <p align="center">
-  <img src="docs/screenshots/houseledger-settings.png" alt="HouseLedger Settings tab: tooltip prices, day lines without Shift, and the Price Check button" width="420">
-  <img src="docs/screenshots/houseledger-bags.png" alt="The Price Check button above the bag window" width="320">
+  <img src="docs/screenshots/houseledger-auctions.png" alt="HouseLedger Auctions tab, character names hidden, labelled: every character's auctions or one at a time; open and sold like Blizzard's list, with price each, time left and undercut since the last scan; what's up and the gold in the mail after the house's cut" width="720">
 </p>
 
-**Settings tab** (left):
+**Auctions tab:**
+1. **Who:** every character's auctions at this auction house, or one character's (names are hidden in this picture).
+2. **The list:** open and sold, like Blizzard's Auctions tab: the price each, time left, and at your last scan whether yours was the cheapest or how far under it someone was.
+3. **Totals:** what's up, what you'd get after the house's cut, and sold gold waiting in the mail.
+
+<p align="center">
+  <img src="docs/screenshots/houseledger-history.png" alt="HouseLedger History tab, character names hidden, labelled: filter by kind and character; every buy and sale from your mail, with profit; profit per day with a trend line and next-day guess; gold for today, 3, 7 and 14 days and lifetime" width="720">
+</p>
+
+**History tab:**
+1. **Filters:** Bought, Sold or Came back, and one character or all.
+2. **The list:** every buy and sale, and each sale's profit: what it sold for after the cut, less what you paid.
+3. **Gold:** sold, bought and profit for today, 3, 7 and 14 days and lifetime, with a 14-day profit chart.
+
+<p align="center">
+  <img src="docs/screenshots/houseledger-settings.png" alt="HouseLedger Settings tab, labelled: prices on item tooltips, with or without Shift; the Price Check button, dragged anywhere, with your bags or always; Confirm steps for buying gear, buying stackables and posting, on by default; keep 14, 30 or 60 days of prices" width="720">
+</p>
+
+**Settings tab:**
 1. **Tooltip prices** on or off.
 2. **Day lines on tooltips** without holding Shift.
-3. **The Price Check button** (right) on or off, and whether it shows only while your bags are open. Drag it anywhere; right-click puts it back at the bottom right. With a bag addon such as Bagnon, turn "only while my bags are open" off.
-4. **Confirm before buying**, for gear and for stackables: on by default. Off, **Buy** buys at once; a stackable whose price went up still asks.
+3. **The Price Check button** on or off, and whether it shows only while your bags are open. Drag it anywhere; right-click puts it back at the bottom right. With a bag addon such as Bagnon, turn "only while my bags are open" off.
+4. **Confirm before buying**, for gear and for stackables, and **before posting**: on by default. Off, **Buy** buys at once (a stackable whose price went up still asks), and **Post** posts at once (a price warning still asks).
 5. **Price history:** keep 14, 30 or 60 days. With 30 or 60, the details, Sell tab, Price Check and Shift tooltips add a 30-day line (the Buy list then shows 14 rows to make room). Longer history uses more memory and makes a bigger saved file: 60 days takes about three times as much as 14. Going back to 14 drops the older days right away.
+
+<p align="center">
+  <img src="docs/screenshots/houseledger-bags.png" alt="The Price Check button below the bag window, labelled: drag it anywhere" width="560">
+</p>
 
 <p align="center"><sub>Game art in the screenshots © Blizzard Entertainment, Inc.</sub></p>
 
@@ -177,11 +203,10 @@ Its Buy and Sell tabs switch Blizzard's tabs too, and the reverse.
 - **Never** disenchants without your click, and does nothing in combat.
 
 <p align="center">
-  <img src="docs/screenshots/unmaker-items.png" alt="Unmaker's Items tab: the Unmade counts, the quality and item level filters, sortable Item, ilvl and Vendor headings, a checkbox list of gear to disenchant, the Disenchant selected and Disenchant next buttons, and the four tabs" width="420">
-  <img src="docs/screenshots/unmaker-bags.png" alt="The Unmaker button above the bag window" width="400">
+  <img src="docs/screenshots/unmaker-items.png" alt="Unmaker's Items tab, labelled: the compact view button; filter by quality and item level, sort by item, ilvl or vendor price; what each item gives, your own results once you have 5; check what to unmake, unchecked items stay kept; one click, one disenchant, or bind a key or an action bar icon" width="680">
 </p>
 
-**Items tab** (left):
+**Items tab:**
 1. **Unmade:** how many items you've disenchanted this session and in total.
 2. **Filters:** pick a quality ("Rare & down", "Uncommon & down") and an item level range. The line under the list says how many items the filters hide.
 3. **Headings:** click Item, ilvl or Vendor to sort, and again to reverse. **Vendor** is what a vendor would pay for the item.
@@ -190,29 +215,43 @@ Its Buy and Sell tabs switch Blizzard's tabs too, and the reverse.
 6. **Disenchant selected:** disenchants only the row you clicked, if it's checked.
 7. **Tabs:** Items, Stats, History, Kept and Settings.
 
-**Bag window** (right):
-1. The **Unmaker** button (bottom right of the screen) opens and closes the window. Drag it anywhere; right-click puts it back.
-
 <p align="center">
-  <img src="docs/screenshots/unmaker-stats.png" alt="Unmaker's Stats tab: counts, the character dropdown, a 14-day chart, fun facts and lifetime materials" width="420">
-  <img src="docs/screenshots/unmaker-history.png" alt="Unmaker's History tab: the character dropdown, sortable headings, who unmade each item (names hidden) and the loot from each disenchant" width="420">
+  <img src="docs/screenshots/unmaker-bags.png" alt="Unmaker's compact view above the bag window and the Unmaker button below it, labelled: compact view with the next item and one button; the Unmaker button, dragged anywhere" width="520">
 </p>
 
-**Stats tab** (left):
+**Compact view and the button:**
+1. **Compact view:** the condense button in the title bar shrinks the window to the next item and its button. It keeps its own spot on the screen.
+2. **The Unmaker button** (bottom right of the screen) opens and closes the window. Drag it anywhere; right-click puts it back.
+
+<p align="center">
+  <img src="docs/screenshots/unmaker-stats.png" alt="Unmaker's Stats tab, labelled: all characters or one, with totals today, this session and by quality; unmade per day for 14 days; fun facts (most unmade, best item, busiest day); lifetime materials" width="680">
+</p>
+
+**Stats tab:**
 1. **Counts:** lifetime, today and this session.
 2. **Characters:** the dropdown picks all your characters together or one of them.
 3. **Chart:** how many items you unmade each day for 14 days, today in gold. It follows the dropdown.
 4. **Fun facts:** your most-unmade item, best item, busiest day and first disenchant.
 5. **Materials:** everything your disenchants have given you.
 
-**History tab** (right):
+<p align="center">
+  <img src="docs/screenshots/unmaker-history.png" alt="Unmaker's History tab, character names hidden, labelled: every disenchant, all characters or one, sorted by any heading; what each one gave, hover an icon for its name" width="680">
+</p>
+
+**History tab:**
 1. **Characters:** show every character's disenchants, or just one character's.
 2. **Headings:** click one to sort, and again to reverse. Dates read month-day, then time; hover a row to see the year.
 3. **Who:** the character that unmade the item (names are hidden in this picture).
 4. **Got:** the materials each disenchant gave, as a count and an icon each. Hover an icon for its name, or the row for the full list.
 
 <p align="center">
-  <img src="docs/screenshots/unmaker-settings.png" alt="Unmaker's Settings tab: keep epics, keep soulbound gear, hide equipment-set items, open when you loot, open and close with your bags, show the button above the bags" width="420">
+  <img src="docs/screenshots/unmaker-kept.png" alt="Unmaker's Kept tab, labelled: items you chose to keep; Forget puts one back on the list" width="680">
+</p>
+
+**Kept tab:** every item you unchecked, and whether it's in your bags. **Forget** puts one back: it starts checked again, unless a setting keeps it (like Keep epics).
+
+<p align="center">
+  <img src="docs/screenshots/unmaker-settings.png" alt="Unmaker's Settings tab, labelled: start unchecked or hide (epics, soulbound gear, equipment sets); open it for you when you loot or with your bags; the button by your bags and what an item gives on its tooltip; history length, 500 to 10,000 disenchants; a key or action bar icon for Disenchant next" width="680">
 </p>
 
 **Settings tab:**
@@ -220,6 +259,7 @@ Its Buy and Sell tabs switch Blizzard's tabs too, and the reverse.
 2. **When the window opens by itself:** when you loot gear to disenchant, or with your bags (and it closes with them too). Only on characters that know Disenchant.
 3. **The Unmaker button:** show or hide it, and whether it shows only while your bags are open (on by default; turn it off with a bag addon such as Bagnon). `/unmaker` or `/um` opens the window either way.
 4. **History length:** keep 500, 1,000, 5,000 or 10,000 disenchants in the History tab. The Stats totals count every disenchant either way.
+5. **Disenchant next:** its key and action bar icon (see the Items tab above).
 
 <p align="center"><sub>Game art in the screenshots © Blizzard Entertainment, Inc.</sub></p>
 

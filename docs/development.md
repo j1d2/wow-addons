@@ -133,6 +133,16 @@ New-Item -ItemType Junction -Path "<WoW folder>\_forever_\Interface\AddOns\House
 
 `<WoW folder>` is the `World of Warcraft` folder, and `<repo folder>` is the clone on your Windows drive.
 
+## Screenshots
+
+The README pictures (also the store galleries) are labelled with `scripts/annotate_screenshot.sh`: cyan outlines and leader lines on the picture, and short titles in a dark strip on its right. It needs ImageMagick 7 (`magick`) and the Liberation Sans font, and isn't part of the gate.
+
+```bash
+scripts/annotate_screenshot.sh window.png labels.spec docs/screenshots/houseledger-buy.png
+```
+
+Crop each shot to the addon's window first. A spec line is `redact|x1,y1 x2,y2` (a solid black box), `box|x1,y1 x2,y2` (an outline) or `label|x,y ... E,y|Title|sub line` (a leader line ending at the strip, `E`; the title is centred on its last point). Black out every character name (Who columns, "Made by" lines, character lists) with `redact`, never a blur, and check each picture by eye.
+
 ## Versions and releases
 
 Each addon has its own version, changelog, tags, zips and releases.
