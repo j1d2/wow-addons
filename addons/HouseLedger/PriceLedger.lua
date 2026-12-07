@@ -3384,25 +3384,22 @@ function PriceLedger.OwnedVerdict(row, saved, stats)
 end
 
 --- The totals line: open auctions and their value (after the house's cut when it is known), and
--- sold ones with the gold waiting in the mail.
+-- sold ones with the gold waiting in the mail. The house cuts each auction on its own, rounded
+-- down (seen in game: a 39s 99c sale mailed 38s), so the cut is taken per row, not on the sum.
 -- @param rows from OwnedView
 -- @param cut the house's cut (0.05), or nil when not known
 -- @return { active, value, afterCut, sold, soldGold }
 function PriceLedger.OwnedTotals(rows, cut)
-    local totals = { active = 0, value = 0, sold = 0, soldValue = 0 }
+    local totals = { active = 0, value = 0, sold = 0, soldGold = 0, afterCut = cut and 0 or nil }
     for _, row in ipairs(rows) do
         local total = row.total or 0 -- a bid-only auction counts, with no buyout to add
+        local kept = cut and PriceLedger.AfterCut(total, cut) or total
         if row.sold then
-            totals.sold, totals.soldValue = totals.sold + 1, totals.soldValue + total
+            totals.sold, totals.soldGold = totals.sold + 1, totals.soldGold + kept
         else
             totals.active, totals.value = totals.active + 1, totals.value + total
+            totals.afterCut = cut and totals.afterCut + kept or nil
         end
-    end
-    if cut then
-        totals.afterCut = Round(totals.value * (1 - cut))
-        totals.soldGold = Round(totals.soldValue * (1 - cut))
-    else
-        totals.soldGold = totals.soldValue
     end
     return totals
 end
