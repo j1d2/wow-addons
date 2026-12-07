@@ -4,7 +4,7 @@ All notable changes to Unmaker. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-06
+## [0.5.0] - 2026-12-07
 
 ### Added
 
