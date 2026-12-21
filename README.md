@@ -17,8 +17,8 @@ Found a bug or have an idea? [Open an issue](https://github.com/j1d2/wow-addons/
 
 | Addon | In one line | Get it |
 | --- | --- | --- |
-| [HouseLedger](#houseledger) | Buy, sell and spot deals at the auction house with your own price history. | [CurseForge](https://www.curseforge.com/wow/addons/houseledger) |
-| [Unmaker](#unmaker) | Every item you can disenchant, in one list that remembers what you keep. Clear the rest with one key. | [CurseForge](https://www.curseforge.com/wow/addons/unmaker) |
+| [HouseLedger](#houseledger) | Buy, post, track your profit and spot deals at the auction house, all from your own price history. | [CurseForge](https://www.curseforge.com/wow/addons/houseledger) |
+| [Unmaker](#unmaker) | Every item you can disenchant in one list, what each one gives, and one key to clear the rest. | [CurseForge](https://www.curseforge.com/wow/addons/unmaker) |
 
 ## Install
 
