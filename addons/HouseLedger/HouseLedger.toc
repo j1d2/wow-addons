@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: HouseLedger
-## Notes: Buy, sell and spot deals at the auction house with your own price history.
+## Notes: Buy, post, track your profit and spot deals at the auction house, all from your own price history.
 ## Author: j1d2
 ## IconTexture: Interface\AddOns\HouseLedger\Media\Icon
 ## Version: 0.5.0

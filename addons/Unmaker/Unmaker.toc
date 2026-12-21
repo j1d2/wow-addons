@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Unmaker
-## Notes: Every item you can disenchant, in one list that remembers what you keep. Clear the rest with one key.
+## Notes: Every item you can disenchant in one list, what each one gives, and one key to clear the rest.
 ## Author: j1d2
 ## IconTexture: Interface\AddOns\Unmaker\Media\Icon
 ## Version: 0.5.0
