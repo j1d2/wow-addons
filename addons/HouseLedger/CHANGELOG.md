@@ -4,7 +4,7 @@ All notable changes to HouseLedger. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-07
+## [0.5.0] - 2026-12-21
 
 ### Added
 
