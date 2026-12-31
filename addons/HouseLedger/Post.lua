@@ -547,8 +547,9 @@ function Post.Build(top)
 
     panel.postButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     panel.postButton:SetSize(100, 22)
-    -- On the first row: an open bag window covers the window's bottom right corner.
-    panel.postButton:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -1)
+    -- Up on the first row and not at the right edge: bags cover the window's bottom right corner,
+    -- and bigger ones reach higher.
+    panel.postButton:SetPoint("LEFT", duration, "RIGHT", 8, 0)
     panel.postButton:SetText("Post")
     panel.postButton:SetScript("OnClick", Post.OnPostClick)
     panel.reasonText = U.Cell(panel, "GameFontHighlightSmall", "LEFT")

@@ -4435,9 +4435,10 @@ do
     Click("Sell")
     local sell = MainFrame().sellPanel
     local panel = sell.postPanel
-    local spot, drop = panel.postButton.points[1], -panel.points[1][5]
-    Check("post: the button is on the first row, clear of a bag window in the bottom corner",
-        spot[1] == "TOPRIGHT" and spot[2] == panel and drop - spot[5] + 22 <= 538 - 100)
+    local spot = panel.postButton.points[1]
+    Check("post: the button sits beside the duration, clear of bags over the bottom right corner",
+        #panel.postButton.points == 1 and spot[1] == "LEFT" and spot[2] == panel.durationDropdown
+        and spot[3] == "RIGHT")
     Check("post: nothing to post until an item is dropped, and no How many without its box",
         not panel.postButton.enabled and not panel.qtyLabel.shown and not panel.qtyBox.shown)
     Drop({ itemID = 2589, commodity = true, count = 60 })
