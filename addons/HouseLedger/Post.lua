@@ -466,10 +466,12 @@ local function Coin(parent, box, texture)
     return icon
 end
 
--- The deposit and reason lines, from the panel's top, and the panel's height.
-local MONEY_TOP = -56
-local REASON_TOP = -73
-local POST_PANEL_HEIGHT = 88
+-- The price row, the deposit and the reason lines, from the panel's top, and the panel's height.
+-- The price row leaves as much room under the dropdowns as they have over them.
+local PRICE_TOP = -36
+local MONEY_TOP = -62
+local REASON_TOP = -79
+local POST_PANEL_HEIGHT = 94
 
 --- Makes the post controls at the bottom of the Sell tab: pricing and duration dropdowns with the
 -- Post button, then the price boxes and how many, the deposit, and the reason line.
@@ -517,7 +519,7 @@ function Post.Build(top)
     panel.moneyText:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
     local priceLabel = U.Cell(panel, "GameFontNormal", "LEFT")
-    priceLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", 2, -30)
+    priceLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", 2, PRICE_TOP)
     priceLabel:SetText("Price")
     panel.priceBoxes = {}
     local gold = NumberBox(panel, 44, 6)
@@ -550,7 +552,8 @@ function Post.Build(top)
     panel.postButton:SetSize(100, 26)
     -- Up on the first row and not at the right edge: bags cover the window's bottom right corner,
     -- and bigger ones reach higher.
-    panel.postButton:SetPoint("LEFT", duration, "RIGHT", 8, 0)
+    -- 1 up: the button's art sits a pixel lower in its frame than the dropdown's.
+    panel.postButton:SetPoint("LEFT", duration, "RIGHT", 8, 1)
     panel.postButton:SetText("Post")
     panel.postButton:SetScript("OnClick", Post.OnPostClick)
     panel.reasonText = U.Cell(panel, "GameFontHighlightSmall", "LEFT")
