@@ -546,7 +546,8 @@ function Post.Build(top)
     end)
 
     panel.postButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    panel.postButton:SetSize(100, 22)
+    -- Drawn as tall as the dropdowns beside it (25): a button's art is a little smaller than its frame.
+    panel.postButton:SetSize(100, 26)
     -- Up on the first row and not at the right edge: bags cover the window's bottom right corner,
     -- and bigger ones reach higher.
     panel.postButton:SetPoint("LEFT", duration, "RIGHT", 8, 0)
