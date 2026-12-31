@@ -4409,6 +4409,24 @@ do
 end
 
 do
+    -- Dragging an item out of a bag puts the bags in front, over the Post button. The drop puts
+    -- HouseLedger back in front, except in combat, when the game blocks it.
+    Setup()
+    Load()
+    OpenHouse()
+    Click("Sell")
+    local frame = MainFrame()
+    local before = frame.raised
+    Drop({ itemID = 2589, commodity = true, count = 60 })
+    Check("sell: a dropped item brings the window over the bags", frame.raised == before + 1)
+    world.inCombat = true
+    Drop({ itemID = 2589, commodity = true, count = 60 })
+    Check("sell: a drop in combat leaves the window order alone",
+        frame.raised == before + 1 and (world.blocked or 0) == 0)
+    world.inCombat = false
+end
+
+do
     -- Posting from the Sell tab: the price filled in, warnings and Confirm, one post per click.
     Setup()
     Load()

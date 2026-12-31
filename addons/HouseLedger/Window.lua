@@ -219,8 +219,8 @@ function Window.Build()
     -- On a narrow screen the spot beside the house runs off the edge;
     -- the clamp slides it back on screen.
     ui.frame:SetClampedToScreen(true)
-    -- Blizzard's auction house is toplevel too, so a click on either
-    -- window brings that one to the front.
+    -- Blizzard's auction house and bags are toplevel too, on the same
+    -- layer, so a click on any of them brings that one to the front.
     ui.frame:SetToplevel(true)
     -- A drag lasts until the house closes. PlaceFrame sets the spot on
     -- every open, so the game's saved-position cache is not used.

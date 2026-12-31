@@ -290,6 +290,11 @@ local function DropItem()
     -- Post needs the bag slot; an item followed from Blizzard's Sell window has none here.
     pendingSell.location = location
     Post.OnNewItem(pendingSell)
+    -- Picking the item up brought the bags to the front, and they can cover the Post button. A drop
+    -- is no click on this window, so the game doesn't bring it back by itself.
+    if not U.InCombat() then
+        ui.frame:Raise()
+    end
     if gear then
         C_AuctionHouse.SendSellSearchQuery(searchKey, SELL_SORT, false)
     else
