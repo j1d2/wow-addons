@@ -12,7 +12,7 @@ local SELL_CHART_MIN_WIDTH = 150
 local SELL_CHART_GAP = 16
 local VALUES_LEFT = 180
 -- The post controls start this far under the dark box.
-local POST_GAP = 31
+local POST_GAP = 12
 local SELL_SORT = {
     { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false },
 }
