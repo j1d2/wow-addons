@@ -466,14 +466,19 @@ local function Coin(parent, box, texture)
     return icon
 end
 
---- Makes the post controls at the bottom of the Sell tab: pricing and duration dropdowns, the
--- deposit, the price boxes, how many, the reason line and the Post button.
+-- The deposit and reason lines, from the panel's top, and the panel's height.
+local MONEY_TOP = -56
+local REASON_TOP = -73
+local POST_PANEL_HEIGHT = 88
+
+--- Makes the post controls at the bottom of the Sell tab: pricing and duration dropdowns with the
+-- Post button, then the price boxes and how many, the deposit, and the reason line.
 -- @param top the y offset of their first row, from the Sell panel's top
 function Post.Build(top)
     local panel = CreateFrame("Frame", nil, ui.sellPanel)
     panel:SetPoint("TOPLEFT", ui.sellPanel, "TOPLEFT", 20, top)
     panel:SetPoint("RIGHT", ui.sellPanel, "RIGHT", -16, 0)
-    panel:SetHeight(72)
+    panel:SetHeight(POST_PANEL_HEIGHT)
     ui.postPanel, ui.sellPanel.postPanel = panel, panel
 
     local pricing = CreateFrame("DropdownButton", nil, panel, "WowStyle1DropdownTemplate")
@@ -508,7 +513,7 @@ function Post.Build(top)
     end)
     panel.pricingDropdown, panel.durationDropdown = pricing, duration
     panel.moneyText = U.Cell(panel, "GameFontHighlightSmall", "LEFT")
-    panel.moneyText:SetPoint("LEFT", duration, "RIGHT", 8, 0)
+    panel.moneyText:SetPoint("TOPLEFT", panel, "TOPLEFT", 2, MONEY_TOP)
     panel.moneyText:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
 
     local priceLabel = U.Cell(panel, "GameFontNormal", "LEFT")
@@ -542,11 +547,13 @@ function Post.Build(top)
 
     panel.postButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     panel.postButton:SetSize(100, 22)
-    panel.postButton:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -52)
+    -- Up on the first row and not at the right edge: bags cover the window's bottom right corner,
+    -- and bigger ones reach higher.
+    panel.postButton:SetPoint("LEFT", duration, "RIGHT", 8, 0)
     panel.postButton:SetText("Post")
     panel.postButton:SetScript("OnClick", Post.OnPostClick)
     panel.reasonText = U.Cell(panel, "GameFontHighlightSmall", "LEFT")
-    panel.reasonText:SetPoint("TOPLEFT", panel, "TOPLEFT", 2, -56)
-    panel.reasonText:SetPoint("RIGHT", panel.postButton, "LEFT", -8, 0)
+    panel.reasonText:SetPoint("TOPLEFT", panel, "TOPLEFT", 2, REASON_TOP)
+    panel.reasonText:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
     Post.Refresh()
 end

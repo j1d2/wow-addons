@@ -4409,6 +4409,24 @@ do
 end
 
 do
+    -- Dragging an item out of a bag puts the bags in front, over the Post button. The drop puts
+    -- HouseLedger back in front, except in combat, when the game blocks it.
+    Setup()
+    Load()
+    OpenHouse()
+    Click("Sell")
+    local frame = MainFrame()
+    local before = frame.raised
+    Drop({ itemID = 2589, commodity = true, count = 60 })
+    Check("sell: a dropped item brings the window over the bags", frame.raised == before + 1)
+    world.inCombat = true
+    Drop({ itemID = 2589, commodity = true, count = 60 })
+    Check("sell: a drop in combat leaves the window order alone",
+        frame.raised == before + 1 and (world.blocked or 0) == 0)
+    world.inCombat = false
+end
+
+do
     -- Posting from the Sell tab: the price filled in, warnings and Confirm, one post per click.
     Setup()
     Load()
@@ -4417,6 +4435,10 @@ do
     Click("Sell")
     local sell = MainFrame().sellPanel
     local panel = sell.postPanel
+    local spot = panel.postButton.points[1]
+    Check("post: the button sits beside the duration, clear of bags over the bottom right corner",
+        #panel.postButton.points == 1 and spot[1] == "LEFT" and spot[2] == panel.durationDropdown
+        and spot[3] == "RIGHT")
     Check("post: nothing to post until an item is dropped, and no How many without its box",
         not panel.postButton.enabled and not panel.qtyLabel.shown and not panel.qtyBox.shown)
     Drop({ itemID = 2589, commodity = true, count = 60 })

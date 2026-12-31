@@ -4,6 +4,10 @@ All notable changes to HouseLedger. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Fixed
+
+- A big bag window no longer covers the Sell tab's **Post** button. The button is higher now, beside the duration, and dropping an item on the Sell slot brings HouseLedger to the front. Click a bag to bring it forward again.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

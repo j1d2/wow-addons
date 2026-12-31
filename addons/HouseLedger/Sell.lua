@@ -12,7 +12,7 @@ local SELL_CHART_MIN_WIDTH = 150
 local SELL_CHART_GAP = 16
 local VALUES_LEFT = 180
 -- The post controls start this far under the dark box.
-local POST_GAP = 31
+local POST_GAP = 12
 local SELL_SORT = {
     { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false },
 }
@@ -290,6 +290,11 @@ local function DropItem()
     -- Post needs the bag slot; an item followed from Blizzard's Sell window has none here.
     pendingSell.location = location
     Post.OnNewItem(pendingSell)
+    -- Picking the item up brought the bags to the front, and they can cover the Post button. A drop
+    -- is no click on this window, so the game doesn't bring it back by itself.
+    if not U.InCombat() then
+        ui.frame:Raise()
+    end
     if gear then
         C_AuctionHouse.SendSellSearchQuery(searchKey, SELL_SORT, false)
     else
