@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Commit message gate: conventional-commit subject, and the privacy scan on the message text
+# Commit message gate: conventional-commit subject, no AI credit line, and the privacy scan on the text
 # (commit messages are public too if the repo is ever shared).
 # Install once per clone: scripts/install_hooks.sh
 set -euo pipefail
@@ -25,6 +25,13 @@ elif [[ ! "$subject" =~ $SUBJECT_RULE ]]; then
 fi
 if [[ ${#subject} -gt 72 ]]; then
     echo "commit-msg: keep the subject to 72 characters (it has ${#subject})." >&2
+    exit 1
+fi
+
+# The commits are the owner's: no credit line for an AI tool (GitHub shows one as a contributor).
+readonly AI='(claude|anthropic|chatgpt|openai|codex|copilot|gemini|grok|cursor)'
+if grep -q -i -E "^[[:space:]]*co-authored-by:.*$AI|generated (with|by) [^[:alnum:]]*$AI" "$clean"; then
+    echo "commit-msg: the message credits an AI tool; take that line out." >&2
     exit 1
 fi
 

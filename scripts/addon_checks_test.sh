@@ -392,6 +392,37 @@ sed -i 's/^## \[1.0.0\] - 2026-11-10$/## [1.0.0]/' "$ROOT/addons/Demo/CHANGELOG.
 run_check version
 check "version: a bare '## [X.Y.Z]' heading counts" "$status"
 
+good_addon
+sed -i '/^## \[Unreleased\]$/d' "$ROOT/addons/Demo/CHANGELOG.md"
+run_check version
+if [[ $status -eq 1 && "$out" == *"CHANGELOG.md: has no '## [Unreleased]' heading above its versions"* ]]; then rc=0; else rc=1; fi
+check "version: a missing Unreleased heading is caught" "$rc"
+
+good_addon
+sed -i '/^## \[Unreleased\]$/d' "$ROOT/addons/Demo/CHANGELOG.md"
+printf '\n## [Unreleased]\n' >>"$ROOT/addons/Demo/CHANGELOG.md"
+run_check version
+if [[ $status -eq 1 ]]; then rc=0; else rc=1; fi
+check "version: an Unreleased heading under a version is caught" "$rc"
+
+# Players never read whether something was tested: that stays on the repo's pages.
+for words in "Untested in raids" "not tested yet" "needs testing" "This is unverified"; do
+    good_addon
+    printf -- '- %s.\n' "$words" >>"$ROOT/addons/Demo/CHANGELOG.md"
+    run_check wording
+    if [[ $status -eq 1 && "$out" == *"CHANGELOG.md:"*"testing note"* ]]; then rc=0; else rc=1; fi
+    check "wording: '$words' in a changelog is caught" "$rc"
+    good_addon
+    printf 'Demo.text = "%s"\n' "$words" >>"$ROOT/addons/Demo/Demo.lua"
+    run_check wording
+    if [[ $status -eq 1 && "$out" == *"Demo.lua:4:"*"testing note"* ]]; then rc=0; else rc=1; fi
+    check "wording: '$words' in an addon file is caught" "$rc"
+done
+good_addon
+printf -- '-- an untested case\n' >>"$ROOT/addons/Demo/demo_test.lua"
+run_check wording
+check "wording: test files may say it" "$status"
+
 # Coverage: the tests must run at least COVERAGE_MIN percent (default 90) of the lines in each
 # addon file. Lines that can run come from luac's listing.
 coverage_addon
