@@ -13,13 +13,14 @@
 #            setfenv/getfenv, debug, RunMacro); buying only in a Purchase.lua and with a
 #            "-- reviewed: <why>" note, like chat, addon messages and setting changes; no change
 #            to Blizzard's auction window
+#   wording  no testing notes (untested, needs testing) in what a player reads
 #   version  each addon's <Name>.toc has a "## Version: X.Y.Z" (semver), and its CHANGELOG.md
 #            has a "## [X.Y.Z]" section for it, so every release has notes
 #   tests    each addon has at least one *_test.lua, and all of them pass under lua5.1
 #   coverage the tests run at least COVERAGE_MIN percent (default 90) of the lines in each
 #            addon file (scripts/lua_coverage.lua: Lua's own line hook, no packages)
 #
-# Usage: scripts/addon_checks.sh [--root DIR] <syntax|limits|globals|toc|policy|version|tests|coverage|all>
+# Usage: scripts/addon_checks.sh [--root DIR] <syntax|limits|globals|toc|policy|wording|version|tests|coverage|all>
 # Environment: LUA (default lua5.1), LUAC (default luac5.1), COVERAGE_MIN (default 90),
 #   LOCALS_MAX (default 160), UPVALUES_MAX (default 48)
 set -euo pipefail
@@ -52,6 +53,8 @@ readonly BANNED_API='C_AuctionHouse\.(CancelAuction|CancelSell)|C_Container\.(Us
 # counts, not only a call, so keeping one in a local (local send = ...) can't hide it.
 readonly REVIEW_API='(C_ChatInfo\.(SendChatMessage|SendAddonMessage|SendAddonMessageLogged)|C_BattleNet\.(SendWhisper|SendGameData)|C_CVar\.SetCVar|(^|[^A-Za-z0-9_.:])(SendChatMessage|SendAddonMessage|SetCVar|SetBinding|SetBindingClick|SaveBindings|CreateMacro|EditMacro|DeleteMacro))([^A-Za-z0-9_]|$)'
 readonly REVIEW_NOTE='--[[:space:]]*reviewed:[[:space:]]*[^[:space:]]'
+# Words that tell a player about testing. They belong on the repo's pages, not in the game.
+readonly TESTING_NOTE='(untested|unverified|not (yet )?tested|needs? (more )?testing)'
 
 # RULES.md: buying spends the player's gold, so it happens in one file per addon, Purchase.lua,
 # on the player's click, and each use has a "-- reviewed: <why>" note on the same line. Any use
@@ -305,8 +308,29 @@ check_policy() {
 }
 
 #######################################
+# Check that nothing a player reads says whether it was tested (TESTING_NOTE): an addon's own
+# files and its changelog. Test files may say it.
+# Globals:
+#   TESTING_NOTE
+#   failures (counted through problem)
+# Outputs:
+#   Writes each hit, with file and line, to stdout.
+#######################################
+check_wording() {
+    local dir file hit
+    while IFS= read -r dir; do
+        while IFS= read -r -d '' file; do
+            is_test "$file" && continue
+            while IFS= read -r hit; do
+                problem "$(rel "$file"):${hit%%:*}" "has a testing note ('${hit#*:}'); keep those on the repo's pages"
+            done < <(grep -n -i -o -E -- "$TESTING_NOTE" "$file" || true)
+        done < <(find "$dir" -type f \( -name '*.lua' -o -name '*.toc' -o -name 'CHANGELOG.md' \) -print0)
+    done < <(addon_dirs)
+}
+
+#######################################
 # Check each addon's version: <Name>.toc has a "## Version: X.Y.Z" line in semver form, and
-# the addon's CHANGELOG.md has a "## [X.Y.Z]" section for it.
+# the addon's CHANGELOG.md has a "## [X.Y.Z]" section for it, under an "## [Unreleased]" heading.
 # Globals:
 #   SEMVER
 #   failures (counted through problem)
@@ -337,6 +361,8 @@ check_version() {
         grep -q -x -F -- "## [$version]" "$changelog" \
             || grep -q -F -- "## [$version] " "$changelog" \
             || problem "$(rel "$changelog")" "has no '## [$version]' section for the .toc version"
+        [[ "$(grep -m 1 -E '^## \[' "$changelog" || true)" == "## [Unreleased]" ]] \
+            || problem "$(rel "$changelog")" "has no '## [Unreleased]' heading above its versions"
     done < <(addon_dirs)
 }
 
@@ -414,6 +440,7 @@ case "${1:-}" in
     globals) check_globals ;;
     toc) check_toc ;;
     policy) check_policy ;;
+    wording) check_wording ;;
     version) check_version ;;
     tests) check_tests ;;
     coverage) check_coverage ;;
@@ -423,12 +450,13 @@ case "${1:-}" in
         check_globals
         check_toc
         check_policy
+        check_wording
         check_version
         check_tests
         check_coverage
         ;;
     *)
-        echo "usage: $0 [--root DIR] <syntax|limits|globals|toc|policy|version|tests|coverage|all>" >&2
+        echo "usage: $0 [--root DIR] <syntax|limits|globals|toc|policy|wording|version|tests|coverage|all>" >&2
         exit 2
         ;;
 esac
